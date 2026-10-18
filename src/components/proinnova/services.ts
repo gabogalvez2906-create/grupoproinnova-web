@@ -821,3 +821,35 @@ export const HUB = {
   ],
   more: "También ejecutamos movimientos de tierra y project management como parte de cada proyecto.",
 };
+
+/**
+ * Home FAQ (rendered before Contacto and emitted as FAQPage). Aimed at the head searches:
+ * "constructoras en Guatemala", "empresa constructora", "Grupo Proinnova". Same content rule
+ * as the service pages: only facts the company has confirmed.
+ */
+export const HOME_FAQS: { q: string; a: string }[] = [
+  {
+    q: "¿Qué es Grupo Proinnova?",
+    a: "Grupo Proinnova es una empresa constructora guatemalteca. Diseñamos y construimos casas, edificios, naves industriales, bodegas, locales comerciales y oficinas, y ejecutamos obra civil, estructuras metálicas, instalaciones, remodelaciones, tablayeso y acabados, todo bajo un solo contrato y un solo responsable.",
+  },
+  {
+    q: "¿En qué partes de Guatemala trabajan?",
+    a: "En todo el país. Atendemos obras en la Ciudad de Guatemala y su área metropolitana, y en los departamentos del interior. La primera visita al terreno o al inmueble sirve para definir el alcance y la logística de la obra.",
+  },
+  {
+    q: "¿Cómo elegir una empresa constructora en Guatemala?",
+    a: "Pida un presupuesto desglosado por actividad, un cronograma por escrito y un solo responsable de todo el proyecto; revise obras que la constructora ya haya entregado y confirme que tiene capacidad real para su obra. En Grupo Proinnova hemos entregado más de 50 proyectos y sostenemos más de ocho obras en simultáneo, cada una con su propia supervisión.",
+  },
+  {
+    q: "¿Qué tipo de proyectos construyen?",
+    a: "Construcción comercial, industrial y corporativa: edificios, naves industriales y bodegas, locales comerciales y restaurantes, oficinas y showrooms. También diseñamos y construimos casas y edificios residenciales, y remodelamos espacios en operación, por etapas y sin detener su actividad.",
+  },
+  {
+    q: "¿Se encargan de los planos y de la licencia de construcción?",
+    a: "Sí. Hacemos el diseño arquitectónico, los planos constructivos, el cálculo estructural y las instalaciones, y gestionamos la licencia de construcción. Si ya tiene planos, ejecutamos su diseño o entramos en la fase de la obra que necesite.",
+  },
+  {
+    q: "¿Cómo cotizo mi obra?",
+    a: "Escríbanos por WhatsApp o llame, todos los días de 7 a. m. a 7 p. m. Visitamos el terreno o el inmueble, definimos el alcance con usted y le entregamos un presupuesto desglosado por actividad, sin costos ocultos.",
+  },
+];

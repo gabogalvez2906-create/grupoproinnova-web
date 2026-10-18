@@ -141,7 +141,7 @@ export default function HeroBuild({ onOverHeroChange }: HeroBuildProps) {
           <h1 className="hero-build__title">
             {/* Part of the H1 on purpose: it carries the search phrase the page ranks for. */}
             <span className="hero-build__eyebrow eyebrow eyebrow--light">
-              Constructora en Guatemala · Diseño, obra y acabados
+              Grupo Proinnova · Empresa constructora en Guatemala
             </span>{" "}
             <span className="hero-build__line">
               <span>La obra</span>

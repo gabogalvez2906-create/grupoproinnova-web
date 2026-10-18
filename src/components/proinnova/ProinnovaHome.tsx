@@ -8,6 +8,7 @@ import ScrollReveal from "./ScrollReveal";
 import ServicesInteractive from "./ServicesInteractive";
 import ProjectsGallery from "./ProjectsGallery";
 import ContactBand from "./ContactBand";
+import { HOME_FAQS } from "./services";
 
 import ingenierosPlanos from "../../assets/obra/ingenieros-revisando-planos.webp";
 
@@ -60,6 +61,10 @@ export default function ProinnovaHome() {
               eléctricas y climatización desde el primer plano — garantizando estética y
               eficiencia, sin cambios costosos en obra.
             </p>
+            <p>
+              Grupo Proinnova es una empresa constructora guatemalteca: trabajamos en todo el
+              país, con un solo contrato y un solo responsable de principio a fin.
+            </p>
             <blockquote className="about__quote">
               No vendemos únicamente construcción. <span>Creamos valor.</span>
             </blockquote>
@@ -90,7 +95,29 @@ export default function ProinnovaHome() {
       {/* 4 · Casos de éxito (incluye clientes) */}
       <ProjectsGallery />
 
-      {/* 5 · Contacto */}
+      {/* 5 · Contacto: preguntas antes de cotizar, luego los datos de contacto */}
+      <section className="faq" aria-labelledby="faq-title">
+        <div className="faq__head">
+          <span className="eyebrow">Antes de cotizar</span>
+          <h2 id="faq-title" data-split>
+            Preguntas frecuentes
+          </h2>
+        </div>
+        <div className="faq__list">
+          {HOME_FAQS.map((f) => (
+            <details className="faq__item" key={f.q}>
+              <summary data-cursor="interactive">
+                <h3>{f.q}</h3>
+                <span className="faq__icon" aria-hidden="true" />
+              </summary>
+              <div className="faq__a">
+                <p>{f.a}</p>
+              </div>
+            </details>
+          ))}
+        </div>
+      </section>
+
       <ContactBand subject="Contacto desde grupoproinnova.com" />
     </PageShell>
   );

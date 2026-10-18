@@ -3,11 +3,13 @@
  * Open Graph and JSON-LD. Used only at build time (static-site/entry-server.tsx).
  */
 import { CONTACT, SITE_URL } from "./site";
-import { HUB, SERVICES, servicePath, type Service } from "./services";
+import { HOME_FAQS, HUB, SERVICES, servicePath, type Service } from "./services";
 
-export const HOME_TITLE = "Constructora en Guatemala | Grupo Proinnova";
+// Brand first: "Grupo Proinnova" competes with unrelated namesakes (an agricultural project, a
+// Spanish firm), so the name leads; "empresa constructora en Guatemala" carries the head search.
+export const HOME_TITLE = "Grupo Proinnova | Empresa Constructora en Guatemala";
 export const HOME_DESCRIPTION =
-  "Grupo Proinnova, constructora en Guatemala: construcción comercial, industrial y de casas, obra civil, estructuras metálicas, remodelaciones y acabados. Cotice su obra.";
+  "Grupo Proinnova, empresa constructora en Guatemala: casas, edificios, naves industriales, obra civil, estructuras metálicas y remodelaciones. Cotice su obra.";
 
 export interface PageMeta {
   /** Matches `data-page` on <body>, which tells the client what to hydrate. */
@@ -50,6 +52,7 @@ const organization = {
   logo: `${SITE_URL}/favicon.svg`,
   image: `${SITE_URL}/og-image.jpg`,
   description: HOME_DESCRIPTION,
+  slogan: "La obra no se apaga.",
   telephone: CONTACT.phones[0],
   email: CONTACT.email,
   address: { "@type": "PostalAddress", addressLocality: "Ciudad de Guatemala", addressCountry: "GT" },
@@ -87,6 +90,7 @@ const website = {
   "@id": `${SITE_URL}/#sitio`,
   url: `${SITE_URL}/`,
   name: "Grupo Proinnova",
+  alternateName: ["Proinnova", "grupoproinnova.com"],
   inLanguage: "es-GT",
   publisher: { "@id": ORG_ID },
 };
@@ -154,7 +158,19 @@ export function pageMetas(): PageMeta[] {
       image: `${SITE_URL}/og-image.jpg`,
       jsonLd: {
         "@context": "https://schema.org",
-        "@graph": [organization, website],
+        "@graph": [
+          organization,
+          website,
+          {
+            "@type": "FAQPage",
+            "@id": `${SITE_URL}/#preguntas`,
+            mainEntity: HOME_FAQS.map((f) => ({
+              "@type": "Question",
+              name: f.q,
+              acceptedAnswer: { "@type": "Answer", text: f.a },
+            })),
+          },
+        ],
       },
     },
     {
