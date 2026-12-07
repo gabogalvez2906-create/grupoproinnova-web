@@ -20,7 +20,7 @@ a la empresa en Google Maps y en "constructora cerca de mí".
 
 ## Descripción (750 caracteres máx.)
 
-Grupo Proinnova es una constructora en Guatemala que integra diseño, obra civil, estructuras, instalaciones y acabados bajo un solo responsable. Construimos naves industriales, bodegas, locales comerciales y edificios, y remodelamos oficinas, showrooms y espacios corporativos sin detener la operación de nuestros clientes. Trabajamos con presupuesto desglosado, cronogramas por etapas y un solo interlocutor de la idea a la entrega. Servicios: construcción de naves y bodegas, estructuras metálicas, obra civil y movimiento de tierras, remodelaciones, tablayeso y cielos falsos, acabados, instalaciones eléctricas e hidrosanitarias y diseño arquitectónico. Atendemos todos los días de 7:00 a 19:00.
+Grupo Proinnova es una constructora en Guatemala que integra diseño, obra civil, estructuras, instalaciones y acabados bajo un solo responsable. Construimos naves industriales, bodegas, locales comerciales y edificios, y remodelamos oficinas, showrooms y espacios corporativos sin detener la operación de nuestros clientes. Trabajamos con presupuesto desglosado, cronogramas por etapas y un solo interlocutor de la idea a la entrega. Servicios: construcción de naves y bodegas, estructuras metálicas, obra civil y movimiento de tierras, remodelaciones, tablayeso y cielos falsos, acabados, instalaciones eléctricas e hidrosanitarias y diseño arquitectónico. Atendemos de lunes a sábado, de 7:00 a 19:00.
 
 ## Servicios a registrar (uno por uno, con enlace)
 

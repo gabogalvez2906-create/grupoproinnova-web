@@ -20,7 +20,7 @@ valida los límites de Google (título 30, descripción 90, ruta 15) y regenera 
 | Tipo | **Búsqueda** — desmarcar *Red de Display* y *Socios de búsqueda* |
 | Ubicación | Guatemala → opciones → **"Presencia: personas que están en la ubicación"** |
 | Idioma | Español |
-| Horario | Todos los días, 7:00–19:00 |
+| Horario | Lunes a sábado, 7:00–19:00 |
 | Presupuesto | **Q65 diarios** (≈ Q1,950 al mes) |
 | Puja | Maximizar clics, **CPC máximo Q12**. Pasar a *Maximizar conversiones* con 20–30 conversiones |
 | Sufijo de URL final | `utm_source=google&utm_medium=cpc&utm_campaign=busqueda-gt` |

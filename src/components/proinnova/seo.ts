@@ -64,7 +64,7 @@ const organization = {
   sameAs: [...Object.values(CONTACT.social), CONTACT.googleProfile],
   openingHoursSpecification: {
     "@type": "OpeningHoursSpecification",
-    dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+    dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
     opens: CONTACT.opens,
     closes: CONTACT.closes,
   },

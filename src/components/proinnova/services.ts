@@ -850,6 +850,6 @@ export const HOME_FAQS: { q: string; a: string }[] = [
   },
   {
     q: "¿Cómo cotizo mi obra?",
-    a: "Escríbanos por WhatsApp o llame, todos los días de 7 a. m. a 7 p. m. Visitamos el terreno o el inmueble, definimos el alcance con usted y le entregamos un presupuesto desglosado por actividad, sin costos ocultos.",
+    a: "Escríbanos por WhatsApp o llame, de lunes a sábado de 7 a. m. a 7 p. m. Visitamos el terreno o el inmueble, definimos el alcance con usted y le entregamos un presupuesto desglosado por actividad, sin costos ocultos.",
   },
 ];

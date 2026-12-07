@@ -62,7 +62,7 @@ Sin ficha, la empresa no existe ahí.
 - Crear y verificar la ficha en https://business.google.com con el correo de la empresa.
 - Categoría principal: **Empresa constructora**. Secundarias: Contratista general, Servicio de
   remodelación, Contratista de estructuras metálicas.
-- Nombre, teléfonos, horario y sitio **idénticos** a los del sitio web (hoy: todos los días 7:00–19:00,
+- Nombre, teléfonos, horario y sitio **idénticos** a los del sitio web (hoy: lunes a sábado 7:00–19:00,
   +502 4142 0285 / +502 4214 1321). Cualquier diferencia resta confianza al algoritmo.
 - Subir 20+ fotos reales de obra, una publicación por semana, y pedir reseña a cada cliente al
   entregar. **Las reseñas son el factor que más mueve el mapa.**

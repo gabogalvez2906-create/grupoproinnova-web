@@ -10,9 +10,9 @@ export const CONTACT = {
   // WhatsApp goes to the second number (Gabo, 2026-09-23). Keep both fields in step.
   whatsapp: "50242141321",
   whatsappLabel: "+502 4214 1321",
-  // Attention hours, every day (Gabo, 2026-09-24). Also emitted as openingHoursSpecification.
-  hours: "Todos los días, de 7:00 a. m. a 7:00 p. m.",
-  hoursShort: "Todos los días, 7 a. m. a 7 p. m.",
+  // Attention hours, Monday to Saturday (Gabo, 2026-12-06; matches the Google Business Profile). Also emitted as openingHoursSpecification.
+  hours: "Lunes a sábado, de 7:00 a. m. a 7:00 p. m.",
+  hoursShort: "Lunes a sábado, 7 a. m. a 7 p. m.",
   opens: "07:00",
   closes: "19:00",
   /** Official profiles; also emitted as `sameAs` in the JSON-LD. */
