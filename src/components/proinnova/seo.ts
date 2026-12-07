@@ -40,7 +40,7 @@ const KNOWS_ABOUT = [
   "Diseño y construcción de casas",
   "Acabados de construcción",
   "Tablayeso y cielos falsos",
-  "Instalaciones eléctricas e hidrosanitarias",
+  "Plomería e instalaciones eléctricas e hidrosanitarias",
 ];
 
 const organization = {
