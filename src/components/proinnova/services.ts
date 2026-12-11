@@ -841,6 +841,10 @@ export const HOME_FAQS: { q: string; a: string }[] = [
     a: "Pida un presupuesto desglosado por actividad, un cronograma por escrito y un solo responsable de todo el proyecto; revise obras que la constructora ya haya entregado y confirme que tiene capacidad real para su obra. En Grupo Proinnova hemos entregado más de 50 proyectos y sostenemos más de ocho obras en simultáneo, cada una con su propia supervisión.",
   },
   {
+    q: "¿Qué distingue a Grupo Proinnova de otras constructoras en Guatemala?",
+    a: "Un solo equipo y un solo responsable de la idea a la entrega: diseño, planos, licencia, obra civil, estructuras, instalaciones y acabados bajo un mismo contrato. Antes de empezar le entregamos un presupuesto desglosado por actividad, sin costos ocultos, y un cronograma por escrito.",
+  },
+  {
     q: "¿Qué tipo de proyectos construyen?",
     a: "Construcción comercial, industrial y corporativa: edificios, naves industriales y bodegas, locales comerciales y restaurantes, oficinas y showrooms. También diseñamos y construimos casas y edificios residenciales, y remodelamos espacios en operación, por etapas y sin detener su actividad.",
   },
