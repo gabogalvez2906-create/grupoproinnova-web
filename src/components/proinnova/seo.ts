@@ -28,6 +28,22 @@ const abs = (path: string) => (path.startsWith("http") ? path : `${SITE_URL}${pa
 
 const ORG_ID = `${SITE_URL}/#empresa`;
 
+/** Coverage confirmed by Gabriel (2026-12-11): all 22 departments, no public office address. */
+const DEPARTAMENTOS = [
+  "Alta Verapaz", "Baja Verapaz", "Chimaltenango", "Chiquimula", "El Progreso", "Escuintla",
+  "Guatemala", "Huehuetenango", "Izabal", "Jalapa", "Jutiapa", "Petén", "Quetzaltenango",
+  "Quiché", "Retalhuleu", "Sacatepéquez", "San Marcos", "Santa Rosa", "Sololá",
+  "Suchitepéquez", "Totonicapán", "Zacapa",
+];
+const AREA_SERVED = [
+  { "@type": "Country", name: "Guatemala" },
+  ...DEPARTAMENTOS.map((name) => ({
+    "@type": "AdministrativeArea",
+    name: `${name}, Guatemala`,
+    containedInPlace: { "@type": "Country", name: "Guatemala" },
+  })),
+];
+
 const KNOWS_ABOUT = [
   "Construcción de naves industriales",
   "Construcción de bodegas",
@@ -56,7 +72,7 @@ const organization = {
   telephone: CONTACT.phones[0],
   email: CONTACT.email,
   address: { "@type": "PostalAddress", addressLocality: "Ciudad de Guatemala", addressCountry: "GT" },
-  areaServed: { "@type": "Country", name: "Guatemala" },
+  areaServed: AREA_SERVED,
   knowsLanguage: "es",
   // What the company does, core lines first. Search engines and AI answers read this to
   // describe the business; installations are listed last on purpose (see ServicesInteractive).

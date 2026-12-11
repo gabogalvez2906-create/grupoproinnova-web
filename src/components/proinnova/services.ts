@@ -834,7 +834,7 @@ export const HOME_FAQS: { q: string; a: string }[] = [
   },
   {
     q: "¿En qué partes de Guatemala trabajan?",
-    a: "En todo el país. Atendemos obras en la Ciudad de Guatemala y su área metropolitana, y en los departamentos del interior. La primera visita al terreno o al inmueble sirve para definir el alcance y la logística de la obra.",
+    a: "En todo el país: cubrimos los 22 departamentos de Guatemala, desde la Ciudad de Guatemala y su área metropolitana hasta Quetzaltenango, Petén, Izabal, Escuintla, Huehuetenango, Alta Verapaz y el resto del interior. La primera visita al terreno o al inmueble sirve para definir el alcance y la logística de la obra.",
   },
   {
     q: "¿Cómo elegir una empresa constructora en Guatemala?",
