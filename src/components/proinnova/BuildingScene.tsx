@@ -5,6 +5,7 @@ import { ToneMappingMode, type BloomEffect } from "postprocessing";
 import * as THREE from "three";
 
 import { BUILDING_FLOORS } from "./site";
+import { Warehouse } from "./Warehouse";
 import {
   clamp01,
   easeInOutCubic,
@@ -39,6 +40,7 @@ const SLAB_Z = PLAN_Z + COL_W + OVERHANG * 2;
 const FACADE_X = PLAN_X + COL_W + 0.06;
 const FACADE_Z = PLAN_Z + COL_W + 0.06;
 const TOP = FLOORS * FLOOR_H;
+const GROUND_FACADE_STRETCH = (FLOOR_H - 0.02) / (FLOOR_H - SLAB_T);
 
 /** Low sun behind the structure, a few degrees above the horizon. */
 const SUN_DIR = new THREE.Vector3(0.309, 0.1, -0.951).normalize();
@@ -658,7 +660,9 @@ function Level({ index, progressRef, assets }: { index: number; progressRef: Pro
     const facade = facadeRef.current;
     if (facade) {
       facade.visible = ft > 0.001;
-      facade.scale.y = Math.max(ft, 0.0001);
+      // The ground floor has no slab under it: its glass starts at grade, so it is stretched to
+      // reach the first slab instead of leaving a dark band under it.
+      facade.scale.y = Math.max(ft * (index === 0 ? GROUND_FACADE_STRETCH : 1), 0.0001);
       const glow = glowGain(p);
       const t = clock.elapsedTime;
       for (const m of [facadeMaterials[0], facadeMaterials[4]]) {
@@ -1428,6 +1432,7 @@ export default function BuildingScene({
       <Floodlights progressRef={progressRef} />
       <Building progressRef={progressRef} />
       <Crane progressRef={progressRef} />
+      <Warehouse progressRef={progressRef} />
       <Dust />
 
       <BloomDriver progressRef={progressRef} bloomRef={bloomRef} />
