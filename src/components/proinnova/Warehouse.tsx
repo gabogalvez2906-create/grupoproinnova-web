@@ -12,12 +12,18 @@ import { clamp01, duskValue, easeInOutCubic, easeOutCubic, range } from "./build
 
 type ProgressRef = { current: { value: number } };
 
-/** Where the warehouse stands: behind and to the left of the tower, so it reads between the headline and the tower. */
-export const WAREHOUSE_POS: [number, number, number] = [-5, 0, -15];
-const WAREHOUSE_RY = 0.14;
+/**
+ * Where the warehouse stands: far behind and left of the tower. The camera orbit carries it from
+ * behind the headline (start) to just beside the tower (end), when it is finished and lit.
+ * Turned so its long side and door face the camera and the mobile crane works from behind it.
+ */
+export const WAREHOUSE_POS: [number, number, number] = [5, 0, -40];
+const WAREHOUSE_RY = -0.5;
+/** Real naves are big: the model is drawn in metres and scaled up as a whole. */
+const WAREHOUSE_SCALE = 1.4;
 
-const LENGTH = 18; // along local x
-const SPAN = 12; // along local z
+const LENGTH = 16; // along local x
+const SPAN = 11; // along local z
 const EAVE = 6;
 const RIDGE = 7.7;
 const FRAMES = 7;
@@ -35,7 +41,7 @@ const PHASE = {
   purlins: [0.4, 0.6],
   roof: [0.52, 0.78],
   walls: [0.6, 0.86],
-  crane: [0.52, 0.64], // boom stows once the last frame is in
+  crane: [0.52, 0.66], // boom lowers once the last frame is in
 } as const;
 
 const framePhase = (p: number, k: number) => {
@@ -65,7 +71,8 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
         metalness: 0.8,
         side: THREE.DoubleSide,
       }),
-      wall: new THREE.MeshStandardMaterial({ color: "#d8d2c4", roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide }),
+      wall: new THREE.MeshStandardMaterial({ color: "#a8a59d", roughness: 0.5, metalness: 0.45, side: THREE.DoubleSide }),
+      rib: new THREE.MeshStandardMaterial({ color: "#8e8b84", roughness: 0.45, metalness: 0.55 }),
       base: new THREE.MeshStandardMaterial({ color: "#3a3a38", roughness: 0.8 }),
       trim: new THREE.MeshStandardMaterial({ color: "#b5a180", roughness: 0.45, metalness: 0.5 }),
       door: new THREE.MeshStandardMaterial({ color: "#6f716c", roughness: 0.5, metalness: 0.6 }),
@@ -189,7 +196,7 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
     const on = range(dusk, 0.15, 0.7) * range(wl, 0.6, 1);
     mats.glow.color.setRGB(1.25 * on, 0.82 * on, 0.45 * on);
     mats.lamp.color.setRGB(1.6 * on, 1.35 * on, 1.0 * on);
-    if (lightRef.current) lightRef.current.intensity = 22 * on;
+    if (lightRef.current) lightRef.current.intensity = 16 * on;
 
     // Mobile crane: the boom tracks the frame being lifted, then stows.
     const boom = boomRef.current;
@@ -206,7 +213,11 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
       const horiz = Math.min(Math.hypot(dx, dz), BOOM_LEN * 0.95);
       const yaw = Math.atan2(-dz, dx);
       const workPitch = Math.acos(horiz / BOOM_LEN);
-      const pitch = workPitch + (1.35 - workPitch) * easeInOutCubic(stow);
+      // Boom rests low on the carrier until the first lift, works, then stows upright.
+      const raise = easeInOutCubic(range(p, 0, PHASE.frames[0] + 0.02));
+      const working = 0.12 + (workPitch - 0.12) * raise;
+      // Job done: the boom comes back down onto the carrier instead of standing like a mast.
+      const pitch = working + (0.12 - working) * easeInOutCubic(stow);
       boom.rotation.set(0, yaw, pitch);
 
       // Hook line hangs straight down from the boom tip.
@@ -227,7 +238,7 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
   const { unit } = geo;
 
   return (
-    <group position={WAREHOUSE_POS} rotation={[0, WAREHOUSE_RY, 0]}>
+    <group position={WAREHOUSE_POS} rotation={[0, WAREHOUSE_RY, 0]} scale={WAREHOUSE_SCALE}>
       {/* yard and slab on grade */}
       <mesh position={[0, 0.015, 1.5]} receiveShadow>
         <boxGeometry args={[LENGTH + 9, 0.03, SPAN + 12]} />
@@ -321,6 +332,12 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
           <mesh geometry={unit} material={mats.door} position={[0, 3.6, 0]} scale={[4.2, 2.2, 0.06]} />
           <mesh geometry={unit} material={mats.trim} position={[0, 4.78, 0.02]} scale={[4.6, 0.16, 0.1]} />
         </group>
+        {/* standing-seam ribs on the long front wall */}
+        {Array.from({ length: 33 }, (_, i) => -LENGTH / 2 + 0.25 + i * ((LENGTH - 0.5) / 32)).map((x) =>
+          Math.abs(x - 3) < 2.3 || Math.abs(x + 4.5) < 0.6 ? null : (
+            <mesh key={`r${x}`} geometry={unit} material={mats.rib} position={[x, EAVE / 2 + 0.75, HALF + 0.25]} scale={[0.06, EAVE - 1.3, 0.04]} />
+          ),
+        )}
         {/* personnel door and wall-pack lights */}
         <mesh geometry={unit} material={mats.dark} position={[-4.5, 1.1, HALF + 0.26]} scale={[1, 2.2, 0.05]} />
         {[-6.5, -1.5, 6.8].map((x) => (
@@ -329,7 +346,7 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
         {/* clerestory strip under the eave */}
         <mesh geometry={unit} material={mats.glow} position={[0, EAVE - 0.15, HALF + 0.24]} scale={[LENGTH - 2, 0.32, 0.02]} />
       </group>
-      <pointLight ref={lightRef} position={[3, 2.2, HALF + 3]} color="#ffb877" intensity={0} distance={16} decay={2} />
+      <pointLight ref={lightRef} position={[3, 2.2, HALF + 3]} color="#ffb877" intensity={0} distance={24} decay={2} />
 
       {/* mobile crane */}
       <group position={CRANE_BASE.toArray()}>
@@ -352,8 +369,8 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
       </group>
       <group ref={boomRef} position={BOOM_PIVOT.toArray()}>
         {/* telescopic boom: two stages, tapering */}
-        <mesh geometry={unit} material={mats.crane} position={[BOOM_LEN * 0.28, 0, 0]} scale={[BOOM_LEN * 0.56, 0.62, 0.55]} castShadow />
-        <mesh geometry={unit} material={mats.crane} position={[BOOM_LEN * 0.74, 0, 0]} scale={[BOOM_LEN * 0.52, 0.44, 0.4]} castShadow />
+        <mesh geometry={unit} material={mats.crane} position={[BOOM_LEN * 0.28, 0, 0]} scale={[BOOM_LEN * 0.56, 0.42, 0.36]} castShadow />
+        <mesh geometry={unit} material={mats.crane} position={[BOOM_LEN * 0.74, 0, 0]} scale={[BOOM_LEN * 0.52, 0.28, 0.24]} castShadow />
         <mesh geometry={unit} material={mats.dark} position={[BOOM_LEN, 0, 0]} scale={[0.5, 0.5, 0.5]} />
       </group>
       <mesh ref={cableRef} material={mats.cable}>
