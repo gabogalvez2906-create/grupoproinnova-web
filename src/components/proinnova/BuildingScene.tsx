@@ -1306,6 +1306,15 @@ function BloomDriver({
 
 /** How much taller than the screen the landscape frame is (bigger = tower sits lower). */
 const LAND_DROP = 1.24;
+const FRAME_CENTRE = 0.68;
+const ORBIT_FROM = -0.85;
+const ORBIT_SWEEP = 0.16;
+/** Screen-right direction at mid-orbit: the warehouse stands on the other side of it. */
+const PAIR_AXIS = new THREE.Vector3(
+  Math.cos(ORBIT_FROM + ORBIT_SWEEP / 2),
+  0,
+  -Math.sin(ORBIT_FROM + ORBIT_SWEEP / 2),
+);
 
 function CameraRig({ progressRef, onReady }: { progressRef: ProgressRef; onReady?: (() => void) | undefined }) {
   const { camera, size } = useThree();
@@ -1325,7 +1334,9 @@ function CameraRig({ progressRef, onReady }: { progressRef: ProgressRef; onReady
     const key = `${size.width}x${size.height}`;
     if (key !== lastSize.current) {
       lastSize.current = key;
-      const fullW = portrait ? size.width : size.width * 1.5;
+      // The headline sits on the left; the frame centre lands at 68 % of the width so the
+      // tower and the warehouse beside it share the right side of the screen.
+      const fullW = portrait ? size.width : size.width * 2 * FRAME_CENTRE;
       // Landscape: render the top part of a taller frame, which drops the tower lower on
       // screen and leaves headroom for the crane's jib and its work lights.
       const fullH = portrait ? size.height * 1.62 : size.height * LAND_DROP;
@@ -1347,8 +1358,9 @@ function CameraRig({ progressRef, onReady }: { progressRef: ProgressRef; onReady
     const built = Math.min(TOP, structureValue(p) * TOP);
     const settle = range(p, 0.78, 1);
     const idle = Math.sin(state.clock.elapsedTime * 0.11) * 0.018;
-    const orbit = -0.78 + 0.42 * cp + idle + (1 - intro) * -0.12 + pointer.current.x * 0.04;
-    const radius = (17.5 + built * 1.15 + 3.4 * settle + (1 - intro) * 9) * (portrait ? 2.75 : 1.08);
+    // A short, slow orbit: a wide sweep made the warehouse slide behind the tower.
+    const orbit = ORBIT_FROM + ORBIT_SWEEP * cp + idle + (1 - intro) * -0.12 + pointer.current.x * 0.04;
+    const radius = (29.5 + built * 1.15 + 3.4 * settle + (1 - intro) * 9) * (portrait ? 3.1 : 1.15);
     const height =
       0.9 +
       built * 0.55 +
@@ -1357,7 +1369,9 @@ function CameraRig({ progressRef, onReady }: { progressRef: ProgressRef; onReady
       Math.cos(state.clock.elapsedTime * 0.09) * 0.22;
 
     posTarget.set(Math.sin(orbit) * radius, height, Math.cos(orbit) * radius);
-    lookTarget.set(0, 1.5 + built * 0.5, 0);
+    // Aim between the tower and the warehouse so both stay in frame.
+    const shift = portrait ? -8 : -6;
+    lookTarget.set(PAIR_AXIS.x * shift, 1.5 + built * 0.5, PAIR_AXIS.z * shift);
 
     const k = 1 - Math.exp(-dt * 3.5);
     camera.position.lerp(posTarget, readyFired.current ? k : 1);
