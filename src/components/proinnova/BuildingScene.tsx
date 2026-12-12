@@ -1340,11 +1340,11 @@ const PAIR_AXIS = new THREE.Vector3(
 const ACT_ONE = {
   pivot: new THREE.Vector3(...WAREHOUSE_POS).multiplyScalar(0.8),
   orbit: -0.7,
-  radius: 48,
+  radius: 50,
   height: 4,
   shift: 2,
   lookY: 6,
-  portrait: { radius: 118, height: 4, shift: 4, lookY: 9 },
+  portrait: { radius: 110, height: 4, shift: 1.5, lookY: 9 },
 } as const;
 /** Scroll window of the move from act one to act two. */
 const ACT_BLEND: [number, number] = [0.38, 0.8];
@@ -1380,7 +1380,7 @@ function CameraRig({ progressRef, onReady }: { progressRef: ProgressRef; onReady
       cam.aspect = fullW / fullH;
       // Phones: the scene sits in the top half, a little lower and larger than before so the
       // warehouse and the tower read clearly above the headline.
-      cam.setViewOffset(fullW, fullH, 0, portrait ? size.height * 0.52 : 0, size.width, size.height);
+      cam.setViewOffset(fullW, fullH, 0, portrait ? size.height * 0.525 : 0, size.width, size.height);
       cam.updateProjectionMatrix();
     }
 
@@ -1400,7 +1400,7 @@ function CameraRig({ progressRef, onReady }: { progressRef: ProgressRef; onReady
 
     // Act two: a short, slow orbit round the pair.
     const orbit = ORBIT_FROM + ORBIT_SWEEP * cp + idle + (1 - intro) * -0.12 + sway;
-    const radius = (29.5 + built * 1.15 + 3.4 * settle + (1 - intro) * 9) * (portrait ? 2.75 : 1.15);
+    const radius = (29.5 + built * 1.15 + 3.4 * settle + (1 - intro) * 9) * (portrait ? 2.6 : 1.15);
     const height = 0.9 + built * 0.55 + 2.4 * settle + bob;
     posTarget.set(Math.sin(orbit) * radius, height, Math.cos(orbit) * radius);
     // Aim between the tower and the warehouse so both stay in frame.
@@ -1418,6 +1418,10 @@ function CameraRig({ progressRef, onReady }: { progressRef: ProgressRef; onReady
       posTarget.lerpVectors(actPos, posTarget, blend);
       lookTarget.lerpVectors(actLook, lookTarget, blend);
     }
+
+    // Phones see the scene from further away, so the same haze would wash it out.
+    const fog = state.scene.fog;
+    if (fog instanceof THREE.FogExp2) fog.density = portrait ? 0.0034 : 0.0058;
 
     const k = 1 - Math.exp(-dt * 3.5);
     camera.position.lerp(posTarget, readyFired.current ? k : 1);

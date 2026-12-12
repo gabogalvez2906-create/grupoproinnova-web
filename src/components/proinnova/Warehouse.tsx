@@ -35,8 +35,9 @@ const DOOR_OPEN = 1.5; // how much of the roll-up door is open, from the floor
 
 /** Scroll windows (fractions of the hero's pinned scroll). The warehouse owns the first act. */
 const PHASE = {
-  footing: [0, 0.05],
-  frames: [0.03, 0.32],
+  // The first frame already stands and the second is on the hook when the page opens.
+  footing: [-0.05, 0],
+  frames: [-0.06, 0.3],
   bracing: [0.2, 0.36],
   purlins: [0.26, 0.42],
   roof: [0.36, 0.56],
@@ -62,19 +63,17 @@ const frameX = (k: number) => -LENGTH / 2 + k * BAY;
 /* Mobile crane behind the back gable, off the corner away from the camera (local coordinates).
  * Its telescopic boom runs in and out so the head always sits just above the lift, which keeps
  * the boom low over the roof instead of standing up like a mast. */
-const CRANE_BASE = new THREE.Vector3(-GABLE_X - 3.2, 0, -HALF - 3.6);
+const CRANE_BASE = new THREE.Vector3(-GABLE_X - 7, 0, -HALF - 3.6);
 const BOOM_PIVOT = new THREE.Vector3(CRANE_BASE.x + 1.2, 2.4, CRANE_BASE.z);
 const BOOM_BASE_LEN = 12;
 const FLY_LEN = 14;
 const LIFT = 4;
-const TIP_Y = RIDGE + LIFT + 2.2;
+const TIP_Y = RIDGE + LIFT + 5; // high enough that the boom clears the rafters on its way over
 const UP = new THREE.Vector3(0, 1, 0);
 /** Once the job is done the boom swings round to point back, away from the camera and the tower. */
 const PARK_YAW = Math.PI;
 const PARK_PITCH = 0.58;
 const PARK_LEN = 17;
-/** The yard mast's lamp looks back at the door from the front corner. */
-const MAST_AIM = Math.atan2(-1.5, -(HALF + 1.6));
 
 /** Ribbed sheet texture for the cladding and slats for the roll-up door. */
 function stripes(width: number, height: number, draw: (g: CanvasRenderingContext2D) => void) {
@@ -89,45 +88,6 @@ function stripes(width: number, height: number, draw: (g: CanvasRenderingContext
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return tex;
-}
-
-function softConeMaterial(color: string) {
-  // Soft shaft of light: fades along its length and towards its silhouette (view-facing
-  // falloff), so it never reads as a solid wedge. Every pow() base is clamped, because a NaN
-  // pixel turns into a black frame once the bloom spreads it.
-  return new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: 0 } },
-    vertexShader: [
-      "varying vec2 vUv;",
-      "varying vec3 vNormalV;",
-      "varying vec3 vViewPos;",
-      "void main() {",
-      "  vUv = uv;",
-      "  vec4 mv = modelViewMatrix * vec4(position, 1.0);",
-      "  vViewPos = mv.xyz;",
-      "  vNormalV = normalize(normalMatrix * normal);",
-      "  gl_Position = projectionMatrix * mv;",
-      "}",
-    ].join("\n"),
-    fragmentShader: [
-      "uniform vec3 uColor;",
-      "uniform float uOpacity;",
-      "varying vec2 vUv;",
-      "varying vec3 vNormalV;",
-      "varying vec3 vViewPos;",
-      "void main() {",
-      "  float along = pow(clamp(vUv.y, 0.0, 1.0), 1.4);",
-      "  vec3 v = normalize(-vViewPos);",
-      "  float facing = abs(dot(normalize(vNormalV), v));",
-      "  float soft = pow(clamp(facing, 0.0, 1.0), 2.2);",
-      "  gl_FragColor = vec4(uColor, along * soft * uOpacity);",
-      "}",
-    ].join("\n"),
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
 }
 
 export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
@@ -194,14 +154,11 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
       cable: new THREE.MeshBasicMaterial({ color: "#1a1714" }),
       truck: new THREE.MeshStandardMaterial({ color: "#b9ab92", roughness: 0.5, metalness: 0.3 }),
       bed: new THREE.MeshStandardMaterial({ color: "#4a4540", roughness: 0.7, metalness: 0.4 }),
-      // Night shift: lamps along the boom, an amber beacon, the cab and the yard lights.
+      // Night shift: lamps along the boom, an amber beacon and the cab.
       boomLamp: new THREE.MeshBasicMaterial({ color: new THREE.Color("#000000"), toneMapped: false }),
       beacon: new THREE.MeshBasicMaterial({ color: new THREE.Color("#000000"), toneMapped: false }),
       cab: new THREE.MeshBasicMaterial({ color: new THREE.Color("#000000"), toneMapped: false }),
-      pole: new THREE.MeshStandardMaterial({ color: "#3a332d", roughness: 0.7, metalness: 0.4 }),
-      head: new THREE.MeshBasicMaterial({ color: new THREE.Color("#000000"), toneMapped: false }),
       red: new THREE.MeshBasicMaterial({ color: new THREE.Color("#000000"), toneMapped: false }),
-      cone: softConeMaterial("#ffd9a0"),
     };
   }, [tex]);
 
@@ -246,8 +203,6 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
   const cableRef = useRef<THREE.Mesh>(null);
   const hookRef = useRef<THREE.Mesh>(null);
   const lightRef = useRef<THREE.PointLight>(null);
-  const tipConeRef = useRef<THREE.Group>(null);
-  const hookLightRef = useRef<THREE.PointLight>(null);
 
   // Purlins (roof, along x) and girts (walls, along x): fixed layout, revealed by scale.
   const purlins = useMemo(() => {
@@ -379,21 +334,17 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
     mats.lamp.color.setRGB(1.5 * on, 1.25 * on, 0.9 * on);
     if (lightRef.current) lightRef.current.intensity = 22 * on;
 
-    // Night shift: crane, beacon and yard lights come on with dusk, whatever stage the shell is at.
+    // Night shift: the crane's lamps and beacon come on with dusk, whatever stage the shell is at.
     const night = range(dusk, 0.12, 0.6);
     const shimmer = 0.94 + 0.06 * Math.sin(t * 3.1);
     mats.boomLamp.color.setRGB(2.4 * night * shimmer, 1.8 * night * shimmer, 1.0 * night * shimmer);
     mats.cab.color.setRGB(2.2 * night, 1.6 * night, 0.8 * night);
-    mats.head.color.setRGB(3.4 * night, 2.9 * night, 2.1 * night);
     const spin = Math.max(Math.sin(t * 5.2), 0);
     const amber = (0.15 + 3.2 * spin * spin) * (0.3 + 0.7 * night);
     mats.beacon.color.setRGB(amber, amber * 0.55, amber * 0.05);
     const blink = Math.pow(Math.max(Math.sin(t * 1.7), 0), 12);
     const red = (0.1 + 3 * blink) * (0.3 + 0.7 * night);
     mats.red.color.setRGB(red, red * 0.08, red * 0.05);
-    const coneU = mats.cone.uniforms["uOpacity"];
-    if (coneU) coneU.value = 0.3 * night;
-    if (hookLightRef.current) hookLightRef.current.intensity = 10 * night;
 
     // Mobile crane: the boom tracks the frame being lifted, then swings clear and parks.
     const boom = boomRef.current;
@@ -411,17 +362,14 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
       const workYaw = Math.atan2(-dz, dx);
       const workLen = Math.hypot(horiz, rise);
       const workPitch = Math.atan2(rise, horiz);
-      // Boom rests low and retracted until the first lift, works, then swings back and parks.
-      const raise = easeInOutCubic(range(p, 0, PHASE.frames[0] + 0.02));
+      // Already working when the page opens; swings back and parks once the frames are up.
       const stow = easeInOutCubic(range(p, PHASE.crane[0], PHASE.crane[1]));
       let dYaw = PARK_YAW - workYaw;
       while (dYaw > Math.PI) dYaw -= Math.PI * 2;
       while (dYaw < -Math.PI) dYaw += Math.PI * 2;
       const yaw = workYaw + dYaw * stow;
-      const working = 0.16 + (workPitch - 0.16) * raise;
-      const pitch = working + (PARK_PITCH - working) * stow;
-      const workingLen = FLY_LEN - 1 + (workLen - FLY_LEN + 1) * raise;
-      const len = workingLen + (PARK_LEN - workingLen) * stow;
+      const pitch = workPitch + (PARK_PITCH - workPitch) * stow;
+      const len = workLen + (PARK_LEN - workLen) * stow;
       boom.rotation.set(0, yaw, pitch);
       if (flyRef.current) flyRef.current.position.x = len - FLY_LEN;
 
@@ -437,10 +385,6 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
       }
       const hook = hookRef.current;
       if (hook) hook.position.set(tipWorld.x, hookY, tipWorld.z);
-      // Work light under the boom head, aimed down at the lift.
-      const cone = tipConeRef.current;
-      if (cone) cone.position.set(tipWorld.x, tipWorld.y - 0.3, tipWorld.z);
-      if (hookLightRef.current) hookLightRef.current.position.set(tipWorld.x, Math.max(hookY - 1, 1.5), tipWorld.z);
     }
   });
 
@@ -449,8 +393,8 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
   return (
     <group position={WAREHOUSE_POS} rotation={[0, WAREHOUSE_RY, 0]}>
       {/* yard: hard-standing all round, concrete apron in front of the door */}
-      <mesh position={[0.5, 0.012, -1]} receiveShadow>
-        <boxGeometry args={[LENGTH + 17, 0.024, SPAN + 6]} />
+      <mesh position={[-1.5, 0.012, -2]} receiveShadow>
+        <boxGeometry args={[LENGTH + 21, 0.024, SPAN + 8]} />
         <meshStandardMaterial color="#5e564e" roughness={0.98} />
       </mesh>
       <mesh geometry={unit} material={mats.apron} position={[GABLE_X + 4.6, 0.05, 0]} scale={[8.4, 0.1, SPAN - 1]} receiveShadow />
@@ -572,11 +516,13 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
       <pointLight ref={lightRef} position={[GABLE_X + 2.5, 2, 0]} color="#ffb877" intensity={0} distance={18} decay={2} />
 
       {/* flatbed with the next load of steel, backed up on the apron beside the door */}
-      <group position={[GABLE_X + 4.9, 0, HALF - 0.5]} rotation={[0, Math.PI, 0]}>
-        <mesh geometry={unit} material={mats.bed} position={[-0.6, 1.05, 0]} scale={[6.4, 0.24, 2.3]} castShadow />
-        <mesh geometry={unit} material={mats.truck} position={[3.4, 1.55, 0]} scale={[1.9, 2.1, 2.3]} castShadow />
-        <mesh geometry={unit} material={mats.dark} position={[4.36, 1.95, 0]} scale={[0.04, 0.8, 1.9]} />
-        {[-3, -1.8, 3.2].map((x) =>
+      <group position={[GABLE_X + 4.4, 0, HALF - 0.5]} rotation={[0, Math.PI, 0]}>
+        <mesh geometry={unit} material={mats.bed} position={[-0.3, 1.05, 0]} scale={[5.2, 0.24, 2.3]} castShadow />
+        <mesh geometry={unit} material={mats.truck} position={[2.9, 1.55, 0]} scale={[1.9, 2.1, 2.3]} castShadow />
+        <mesh geometry={unit} material={mats.dark} position={[3.86, 1.95, 0]} scale={[0.04, 0.8, 1.9]} />
+        {/* rear window of the cab, seen from behind the load */}
+        <mesh geometry={unit} material={mats.dark} position={[1.94, 2.05, 0]} scale={[0.04, 0.5, 1.4]} />
+        {[-2.3, -1.2, 2.8].map((x) =>
           [-1, 1].map((s) => (
             <mesh key={`t${x}${s}`} position={[x, 0.48, s * 1.05]} rotation={[Math.PI / 2, 0, 0]} material={mats.tyre}>
               <cylinderGeometry args={[0.48, 0.48, 0.32, 14]} />
@@ -585,22 +531,11 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
         )}
         {/* I-beams strapped on the bed */}
         {[-0.7, 0, 0.7].map((z) => (
-          <mesh key={`b${z}`} geometry={unit} material={mats.primer} position={[-0.7, 1.38, z]} scale={[6, 0.42, 0.3]} castShadow />
+          <mesh key={`b${z}`} geometry={unit} material={mats.primer} position={[-0.4, 1.38, z]} scale={[4.8, 0.42, 0.3]} castShadow />
         ))}
         {[-0.35, 0.35].map((z) => (
-          <mesh key={`c${z}`} geometry={unit} material={mats.primer} position={[-0.7, 1.8, z]} scale={[6, 0.42, 0.3]} castShadow />
+          <mesh key={`c${z}`} geometry={unit} material={mats.primer} position={[-0.4, 1.8, z]} scale={[4.8, 0.42, 0.3]} castShadow />
         ))}
-      </group>
-
-      {/* yard light mast at the front corner, away from the door, aimed back at it */}
-      <group position={[GABLE_X + 1.5, 0, HALF + 1.6]} rotation={[0, MAST_AIM, 0]}>
-        <mesh geometry={unit} material={mats.pole} position={[0, 3.6, 0]} scale={[0.14, 7.2, 0.14]} castShadow />
-        <mesh geometry={unit} material={mats.head} position={[0, 7.3, 0.12]} scale={[0.9, 0.3, 0.2]} />
-        <group position={[0, 7.2, 0]} rotation={[Math.PI - 0.62, 0, 0]}>
-          <mesh material={mats.cone} position={[0, 4.8, 0]}>
-            <cylinderGeometry args={[0.18, 3.2, 9.6, 24, 1, true]} />
-          </mesh>
-        </group>
       </group>
 
       {/* mobile crane */}
@@ -644,12 +579,6 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
           <mesh geometry={unit} material={mats.red} position={[FLY_LEN + 0.1, 0.38, 0]} scale={[0.2, 0.2, 0.2]} />
         </group>
       </group>
-      <group ref={tipConeRef}>
-        <mesh material={mats.cone} position={[0, -4.5, 0]}>
-          <cylinderGeometry args={[0.12, 2.6, 9, 24, 1, true]} />
-        </mesh>
-      </group>
-      <pointLight ref={hookLightRef} color="#ffd2a0" intensity={0} distance={14} decay={2} />
       <mesh ref={cableRef} material={mats.cable}>
         <cylinderGeometry args={[0.035, 0.035, 1, 4]} />
       </mesh>
