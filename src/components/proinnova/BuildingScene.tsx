@@ -944,7 +944,8 @@ function Crane({ progressRef }: { progressRef: ProgressRef }) {
     // Aviation beacon on the mast head: a slow double blink, brighter at dusk.
     const beat = clock.elapsedTime % 2.6;
     const blink = Math.max(Math.exp(-beat * 6), Math.exp(-Math.abs(beat - 0.42) * 8));
-    const b = (0.12 + 3.4 * blink) * (0.35 + 0.65 * duskValue(p));
+    // A gentle blink: a strong one blooms into a flash across the sky.
+    const b = (0.15 + 1.5 * blink) * (0.35 + 0.65 * duskValue(p));
     beacon.color.setRGB(b, b * 0.09, b * 0.06);
     // Work lights strike up as the sun sets, with a faint shimmer.
     const on = range(duskValue(p), 0.12, 0.65);
@@ -1437,6 +1438,40 @@ function CameraRig({ progressRef, onReady }: { progressRef: ProgressRef; onReady
   return null;
 }
 
+/**
+ * Compiles every shader the scroll story will ever need before the scene fades in.
+ * Three.js only compiles a material the first time an object using it is drawn, and most of
+ * this scene starts hidden (facade, roof, walls, door, lights...). Without this, each of those
+ * first appearances stalls a frame mid-scroll while the GPU builds its program, which reads as
+ * a cut or a flash, worst on phones. Everything is drawn once, off screen, while the canvas is
+ * still transparent, shadows included, then put back as it was.
+ */
+function Prewarm() {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    const hidden: THREE.Object3D[] = [];
+    scene.traverse((o) => {
+      if (!o.visible) {
+        hidden.push(o);
+        o.visible = true;
+      }
+    });
+    try {
+      gl.compile(scene, camera);
+      const target = new THREE.WebGLRenderTarget(64, 64);
+      gl.setRenderTarget(target);
+      gl.render(scene, camera);
+      gl.setRenderTarget(null);
+      target.dispose();
+    } finally {
+      hidden.forEach((o) => {
+        o.visible = false;
+      });
+    }
+  }, [gl, scene, camera]);
+  return null;
+}
+
 /* ---------------------------------------------------------------- canvas */
 
 /**
@@ -1498,6 +1533,7 @@ export default function BuildingScene({
       <Crane progressRef={progressRef} />
       <Warehouse progressRef={progressRef} />
       <Dust />
+      <Prewarm />
 
       <BloomDriver progressRef={progressRef} bloomRef={bloomRef} />
 

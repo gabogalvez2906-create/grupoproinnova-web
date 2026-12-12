@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 import { clamp01, duskValue, easeInOutCubic, easeOutCubic, range } from "./buildTimeline";
 
@@ -132,7 +133,7 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
       apron: new THREE.MeshStandardMaterial({ color: "#7d766c", roughness: 0.92 }),
       steel: new THREE.MeshStandardMaterial({ color: "#5b5f63", roughness: 0.45, metalness: 0.75 }),
       primer: new THREE.MeshStandardMaterial({ color: "#8c3f2a", roughness: 0.6, metalness: 0.4 }),
-      brace: new THREE.MeshStandardMaterial({ color: "#b4472c", roughness: 0.5, metalness: 0.45 }),
+      brace: new THREE.MeshStandardMaterial({ color: "#b4472c", roughness: 0.5, metalness: 0.45, transparent: true, opacity: 0 }),
       // Kept fairly matt: a mirror-like sheet catches the low sun and blooms to white.
       roof: new THREE.MeshStandardMaterial({ color: "#8f908a", map: roofRibs, roughness: 0.6, metalness: 0.4 }),
       wall: new THREE.MeshStandardMaterial({ color: "#ffffff", map: wallRibs, roughness: 0.5, metalness: 0.35 }),
@@ -176,7 +177,120 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
     const pos = gable.getAttribute("position");
     for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + HALF) / SPAN, pos.getY(i) / RISE);
     uv.needsUpdate = true;
-    return { unit, gable };
+
+    // One merged geometry per kind of piece, so a portal frame is one draw call instead of
+    // eleven and all the bracing is one: far fewer draws per frame, which keeps phones smooth.
+    const part = (size: [number, number, number], pos: [number, number, number], quat?: THREE.Quaternion) => {
+      const g = new THREE.BoxGeometry(...size);
+      if (quat) g.applyQuaternion(quat);
+      g.translate(...pos);
+      return g;
+    };
+    const tilt = (a: number) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), a);
+    const frameParts: THREE.BufferGeometry[] = [];
+    for (const s of [-1, 1]) {
+      // column: web and two flanges, so it reads as an I-section
+      frameParts.push(part([MEMBER * 0.35, EAVE, MEMBER * 1.5], [0, EAVE / 2 + 0.24, s * HALF]));
+      frameParts.push(part([MEMBER * 1.4, EAVE, 0.08], [0, EAVE / 2 + 0.24, s * (HALF - MEMBER * 0.7)]));
+      frameParts.push(part([MEMBER * 1.4, EAVE, 0.08], [0, EAVE / 2 + 0.24, s * (HALF + MEMBER * 0.7)]));
+      // rafter and haunch
+      frameParts.push(part([MEMBER * 1.1, MEMBER * 1.6, RAFTER_LEN + 0.3], [0, EAVE + RISE / 2 + 0.24, (s * HALF) / 2], tilt(s * PITCH)));
+      frameParts.push(part([MEMBER * 0.8, 0.26, 1.4], [0, EAVE + 0.05, s * (HALF - 0.6)], tilt(s * 0.75)));
+    }
+    const frame = mergeGeometries(frameParts) ?? unit;
+    frameParts.forEach((g) => g.dispose());
+
+    // X-bracing in the two end bays: both long walls and both roof slopes.
+    const braceParts: THREE.BufferGeometry[] = [];
+    const brace = (a: THREE.Vector3, b: THREE.Vector3) => {
+      const dir = b.clone().sub(a);
+      const len = dir.length();
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir.normalize());
+      const mid = a.clone().add(b).multiplyScalar(0.5);
+      braceParts.push(part([len, 0.07, 0.07], [mid.x, mid.y, mid.z], q));
+    };
+    for (const [x0, x1] of [
+      [frameX(0), frameX(1)],
+      [frameX(FRAMES - 2), frameX(FRAMES - 1)],
+    ] as const) {
+      for (const s of [-1, 1]) {
+        const z = s * (HALF + 0.05);
+        brace(new THREE.Vector3(x0, 0.5, z), new THREE.Vector3(x1, EAVE, z));
+        brace(new THREE.Vector3(x1, 0.5, z), new THREE.Vector3(x0, EAVE, z));
+        const eave = s * (HALF - 0.2);
+        brace(new THREE.Vector3(x0, EAVE + 0.45, eave), new THREE.Vector3(x1, RIDGE + 0.4, 0));
+        brace(new THREE.Vector3(x1, EAVE + 0.45, eave), new THREE.Vector3(x0, RIDGE + 0.4, 0));
+      }
+    }
+    const braces = mergeGeometries(braceParts) ?? unit;
+    braceParts.forEach((g) => g.dispose());
+
+    // Vehicles and lamp strings: one merged geometry per material.
+    const wheel = (r: number, w: number, pos: [number, number, number]) => {
+      const g = new THREE.CylinderGeometry(r, r, w, 14);
+      g.rotateX(Math.PI / 2);
+      g.translate(...pos);
+      return g;
+    };
+    const merge = (parts: THREE.BufferGeometry[]) => {
+      const g = mergeGeometries(parts) ?? unit;
+      parts.forEach((p) => p.dispose());
+      return g;
+    };
+    const truckTyres = merge([-2.3, -1.2, 2.8].flatMap((x) => [-1, 1].map((sz) => wheel(0.48, 0.32, [x, 0.48, sz * 1.05]))));
+    const truckLoad = merge([
+      ...[-0.7, 0, 0.7].map((z) => part([4.8, 0.42, 0.3], [-0.4, 1.38, z])),
+      ...[-0.35, 0.35].map((z) => part([4.8, 0.42, 0.3], [-0.4, 1.8, z])),
+    ]);
+    const truckGlass = merge([part([0.04, 0.8, 1.9], [3.86, 1.95, 0]), part([0.04, 0.5, 1.4], [1.94, 2.05, 0])]);
+    const craneBody = merge([
+      part([7, 1.15, 2.5], [0, 0.95, 0]),
+      part([1.9, 0.6, 1.9], [0, 1.85, 0]),
+      ...[-1, 1].flatMap((sz) => [-2.8, 2.8].map((x) => part([0.32, 0.7, 1.9], [x, 0.35, sz * 2.2]))),
+    ]);
+    const craneTyres = merge([-2.5, -0.9, 0.9, 2.5].flatMap((x) => [-1.15, 1.15].map((z) => wheel(0.45, 0.36, [x, 0.45, z]))));
+    const baseLamps = merge(Array.from({ length: 5 }, (_, i) => part([0.15, 0.1, 0.15], [1.2 + i * 2.4, 0.3, 0])));
+    const flyLamps = merge(Array.from({ length: 6 }, (_, i) => part([0.15, 0.1, 0.15], [FLY_LEN - 0.6 - i * 2.2, 0.21, 0])));
+
+    // Cladding: every piece of each material in one geometry (the group rises as one anyway).
+    const onGable = (sign: number, g: THREE.BufferGeometry) => {
+      g.rotateY((sign * Math.PI) / 2);
+      g.translate(sign * (GABLE_X + 0.22), 0, 0);
+      return g;
+    };
+    const sideW = (SPAN + 0.4 - DOOR_W) / 2;
+    const sideX = (s: number) => s * (DOOR_W / 2 + sideW / 2);
+    const gableTri = () => {
+      const g = gable.clone();
+      g.translate(0, EAVE + 0.24, 0);
+      return g;
+    };
+    const cladBase = merge([
+      ...[-1, 1].map((s) => part([LENGTH + 0.4, 1.2, 0.08], [0, 0.7, s * (HALF + 0.22)])),
+      onGable(-1, part([SPAN + 0.4, 1.2, 0.08], [0, 0.7, 0])),
+      ...[-1, 1].map((s) => onGable(1, part([sideW, 1.2, 0.08], [sideX(s), 0.7, 0]))),
+    ]);
+    const cladWall = merge([
+      ...[-1, 1].map((s) => part([LENGTH + 0.4, EAVE - 1.3, 0.06], [0, EAVE / 2 + 0.75, s * (HALF + 0.22)])),
+      onGable(-1, part([SPAN + 0.4, EAVE - 1.3, 0.06], [0, EAVE / 2 + 0.75, 0])),
+      ...[-1, 1].map((s) => onGable(1, part([sideW, EAVE - 1.3, 0.06], [sideX(s), EAVE / 2 + 0.75, 0]))),
+      onGable(1, part([DOOR_W, EAVE + 0.1 - DOOR_H - 0.2, 0.06], [0, (DOOR_H + EAVE + 0.1) / 2 + 0.1, 0])),
+    ]);
+    const cladGables = merge([onGable(-1, gableTri()), onGable(1, gableTri())]);
+    const cladTrim = merge([
+      part([LENGTH + 0.9, 0.14, 0.8], [0, RIDGE + 0.66, 0]),
+      ...[-1, 1].map((s) => part([LENGTH + 0.6, 0.2, 0.08], [0, EAVE + 0.46, s * (HALF + 0.26)])),
+      onGable(1, part([DOOR_W + 0.5, 0.24, 0.12], [0, DOOR_H + 0.12, 0.06])),
+      ...[-1, 1].map((s) => onGable(1, part([0.24, DOOR_H, 0.12], [s * (DOOR_W / 2 + 0.13), DOOR_H / 2, 0.06]))),
+    ]);
+    const cladGlow = merge([
+      ...[-1, 1].map((s) => part([LENGTH - 2, 0.34, 0.02], [0, EAVE - 0.2, s * (HALF + 0.27)])),
+      onGable(1, part([DOOR_W, DOOR_H, 0.02], [0, DOOR_H / 2, -0.6])),
+    ]);
+    const cladLamps = merge([-1, 1].map((s) => onGable(1, part([0.42, 0.18, 0.14], [s * (DOOR_W / 2 + 0.9), DOOR_H + 0.3, 0.12]))));
+    const manDoor = onGable(1, part([1, 2.2, 0.05], [-(DOOR_W / 2 + 1.6), 1.1, 0.05]));
+
+    return { unit, gable, frame, braces, cladBase, cladWall, cladGables, cladTrim, cladGlow, cladLamps, manDoor, truckTyres, truckLoad, truckGlass, craneBody, craneTyres, baseLamps, flyLamps };
   }, []);
 
   useEffect(
@@ -192,7 +306,7 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
   );
 
   const frameRefs = useRef<(THREE.Group | null)[]>([]);
-  const braceRef = useRef<THREE.Group>(null);
+  const braceRef = useRef<THREE.Mesh>(null);
   const purlinRef = useRef<THREE.InstancedMesh>(null);
   const roofRefs = useRef<(THREE.Mesh | null)[]>([]);
   const wallRefs = useRef<(THREE.Group | null)[]>([]);
@@ -216,34 +330,6 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
         });
       }
       for (const y of [2.4, 4.6]) list.push({ pos: new THREE.Vector3(0, y, s * (HALF + 0.14)), rotX: 0 });
-    }
-    return list;
-  }, []);
-
-  // X-bracing in the two end bays: both long walls and both roof slopes.
-  const braces = useMemo(() => {
-    const list: { pos: THREE.Vector3; quat: THREE.Quaternion; len: number }[] = [];
-    const add = (a: THREE.Vector3, b: THREE.Vector3) => {
-      const dir = b.clone().sub(a);
-      const len = dir.length();
-      list.push({
-        pos: a.clone().add(b).multiplyScalar(0.5),
-        quat: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir.normalize()),
-        len,
-      });
-    };
-    for (const [x0, x1] of [
-      [frameX(0), frameX(1)],
-      [frameX(FRAMES - 2), frameX(FRAMES - 1)],
-    ] as const) {
-      for (const s of [-1, 1]) {
-        const z = s * (HALF + 0.05);
-        add(new THREE.Vector3(x0, 0.5, z), new THREE.Vector3(x1, EAVE, z));
-        add(new THREE.Vector3(x1, 0.5, z), new THREE.Vector3(x0, EAVE, z));
-        const eave = s * (HALF - 0.2);
-        add(new THREE.Vector3(x0, EAVE + 0.45, eave), new THREE.Vector3(x1, RIDGE + 0.4, 0));
-        add(new THREE.Vector3(x1, EAVE + 0.45, eave), new THREE.Vector3(x0, RIDGE + 0.4, 0));
-      }
     }
     return list;
   }, []);
@@ -278,12 +364,11 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
       }
     }
 
+    // Bracing fades in (scaling it made the rods fly in from the middle of the building).
     const br = easeOutCubic(range(p, PHASE.bracing[0], PHASE.bracing[1]));
     const brace = braceRef.current;
-    if (brace) {
-      brace.visible = br > 0.001;
-      brace.scale.setScalar(Math.max(br, 0.0001));
-    }
+    if (brace) brace.visible = br > 0.001;
+    mats.brace.opacity = br;
 
     const pr = easeInOutCubic(range(p, PHASE.purlins[0], PHASE.purlins[1]));
     const purlinMesh = purlinRef.current;
@@ -339,11 +424,12 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
     const shimmer = 0.94 + 0.06 * Math.sin(t * 3.1);
     mats.boomLamp.color.setRGB(2.4 * night * shimmer, 1.8 * night * shimmer, 1.0 * night * shimmer);
     mats.cab.color.setRGB(2.2 * night, 1.6 * night, 0.8 * night);
-    const spin = Math.max(Math.sin(t * 5.2), 0);
-    const amber = (0.15 + 3.2 * spin * spin) * (0.3 + 0.7 * night);
+    // Beacons pulse gently: strong blinks bloom into flashes that read as glitches.
+    const spin = Math.max(Math.sin(t * 3.2), 0);
+    const amber = (0.2 + 1.1 * spin * spin) * (0.3 + 0.7 * night);
     mats.beacon.color.setRGB(amber, amber * 0.55, amber * 0.05);
     const blink = Math.pow(Math.max(Math.sin(t * 1.7), 0), 12);
-    const red = (0.1 + 3 * blink) * (0.3 + 0.7 * night);
+    const red = (0.15 + 1.2 * blink) * (0.3 + 0.7 * night);
     mats.red.color.setRGB(red, red * 0.08, red * 0.05);
 
     // Mobile crane: the boom tracks the frame being lifted, then swings clear and parks.
@@ -405,42 +491,19 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
       {/* portal frames */}
       {Array.from({ length: FRAMES }, (_, k) => {
         const end = k === 0 || k === FRAMES - 1;
-        const m = end ? mats.steel : mats.primer;
         return (
           <group key={k} position={[frameX(k), 0, 0]}>
             <group ref={(el) => void (frameRefs.current[k] = el)}>
+              <mesh geometry={geo.frame} material={end ? mats.steel : mats.primer} castShadow />
               {/* obstruction light on the end frames' apex */}
               {end && <mesh geometry={unit} material={mats.red} position={[0, RIDGE + 0.72, 0]} scale={[0.18, 0.18, 0.18]} />}
-              {[-1, 1].map((s) => (
-                <group key={s}>
-                  {/* column: web and two flanges, so it reads as an I-section */}
-                  <mesh geometry={unit} material={m} position={[0, EAVE / 2 + 0.24, s * HALF]} scale={[MEMBER * 0.35, EAVE, MEMBER * 1.5]} castShadow />
-                  <mesh geometry={unit} material={m} position={[0, EAVE / 2 + 0.24, s * (HALF - MEMBER * 0.7)]} scale={[MEMBER * 1.4, EAVE, 0.08]} />
-                  <mesh geometry={unit} material={m} position={[0, EAVE / 2 + 0.24, s * (HALF + MEMBER * 0.7)]} scale={[MEMBER * 1.4, EAVE, 0.08]} />
-                  {/* rafter */}
-                  <mesh
-                    geometry={unit}
-                    material={m}
-                    position={[0, EAVE + RISE / 2 + 0.24, (s * HALF) / 2]}
-                    rotation={[s * PITCH, 0, 0]}
-                    scale={[MEMBER * 1.1, MEMBER * 1.6, RAFTER_LEN + 0.3]}
-                    castShadow
-                  />
-                  {/* haunch */}
-                  <mesh geometry={unit} material={mats.steel} position={[0, EAVE + 0.05, s * (HALF - 0.6)]} rotation={[s * 0.75, 0, 0]} scale={[MEMBER * 0.8, 0.26, 1.4]} />
-                </group>
-              ))}
             </group>
           </group>
         );
       })}
 
       {/* X-bracing in the end bays */}
-      <group ref={braceRef} visible={false}>
-        {braces.map((b, i) => (
-          <mesh key={i} geometry={unit} material={mats.brace} position={b.pos} quaternion={b.quat} scale={[b.len, 0.07, 0.07]} />
-        ))}
-      </group>
+      <mesh ref={braceRef} geometry={geo.braces} material={mats.brace} visible={false} />
 
       {/* purlins and girts */}
       <instancedMesh ref={purlinRef} args={[unit, mats.steel, purlins.length]} frustumCulled={false} visible={false} castShadow />
@@ -461,53 +524,15 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
         />
       ))}
 
-      {/* wall cladding: long walls and gable ends, plinth band, door opening */}
+      {/* wall cladding: long walls and gable ends, plinth band, door opening and its lights */}
       <group ref={(el) => void (wallRefs.current[0] = el)} visible={false}>
-        {/* ridge cap in brand sand */}
-        <mesh geometry={unit} material={mats.trim} position={[0, RIDGE + 0.66, 0]} scale={[LENGTH + 0.9, 0.14, 0.8]} />
-        {[-1, 1].map((s) => (
-          <group key={s}>
-            <mesh geometry={unit} material={mats.base} position={[0, 0.7, s * (HALF + 0.22)]} scale={[LENGTH + 0.4, 1.2, 0.08]} />
-            <mesh geometry={unit} material={mats.wall} position={[0, EAVE / 2 + 0.75, s * (HALF + 0.22)]} scale={[LENGTH + 0.4, EAVE - 1.3, 0.06]} castShadow receiveShadow />
-            <mesh geometry={unit} material={mats.trim} position={[0, EAVE + 0.46, s * (HALF + 0.26)]} scale={[LENGTH + 0.6, 0.2, 0.08]} />
-            {/* clerestory strip under the eave */}
-            <mesh geometry={unit} material={mats.glow} position={[0, EAVE - 0.2, s * (HALF + 0.27)]} scale={[LENGTH - 2, 0.34, 0.02]} />
-          </group>
-        ))}
-        {/* back gable: solid */}
-        <group position={[-(GABLE_X + 0.22), 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
-          <mesh geometry={unit} material={mats.base} position={[0, 0.7, 0]} scale={[SPAN + 0.4, 1.2, 0.08]} />
-          <mesh geometry={unit} material={mats.wall} position={[0, EAVE / 2 + 0.75, 0]} scale={[SPAN + 0.4, EAVE - 1.3, 0.06]} castShadow />
-          <mesh geometry={geo.gable} material={mats.gable} position={[0, EAVE + 0.24, 0]} />
-        </group>
-        {/* front gable, facing the camera: cladding framed round the big door opening */}
-        <group position={[GABLE_X + 0.22, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
-          {[-1, 1].map((s) => {
-            const w = (SPAN + 0.4 - DOOR_W) / 2;
-            const x = s * (DOOR_W / 2 + w / 2);
-            return (
-              <group key={s}>
-                <mesh geometry={unit} material={mats.base} position={[x, 0.7, 0]} scale={[w, 1.2, 0.08]} />
-                <mesh geometry={unit} material={mats.wall} position={[x, EAVE / 2 + 0.75, 0]} scale={[w, EAVE - 1.3, 0.06]} castShadow />
-              </group>
-            );
-          })}
-          {/* header above the door */}
-          <mesh geometry={unit} material={mats.wall} position={[0, (DOOR_H + EAVE + 0.1) / 2 + 0.1, 0]} scale={[DOOR_W, EAVE + 0.1 - DOOR_H - 0.2, 0.06]} />
-          <mesh geometry={geo.gable} material={mats.gable} position={[0, EAVE + 0.24, 0]} />
-          {/* door frame in brand sand */}
-          <mesh geometry={unit} material={mats.trim} position={[0, DOOR_H + 0.12, 0.06]} scale={[DOOR_W + 0.5, 0.24, 0.12]} />
-          {[-1, 1].map((s) => (
-            <mesh key={`j${s}`} geometry={unit} material={mats.trim} position={[s * (DOOR_W / 2 + 0.13), DOOR_H / 2, 0.06]} scale={[0.24, DOOR_H, 0.12]} />
-          ))}
-          {/* warm interior seen under the half-open door */}
-          <mesh geometry={unit} material={mats.glow} position={[0, DOOR_H / 2, -0.6]} scale={[DOOR_W, DOOR_H, 0.02]} />
-          {/* personnel door and wall packs */}
-          <mesh geometry={unit} material={mats.dark} position={[-(DOOR_W / 2 + 1.6), 1.1, 0.05]} scale={[1, 2.2, 0.05]} />
-          {[-1, 1].map((s) => (
-            <mesh key={`w${s}`} geometry={unit} material={mats.lamp} position={[s * (DOOR_W / 2 + 0.9), DOOR_H + 0.3, 0.12]} scale={[0.42, 0.18, 0.14]} />
-          ))}
-        </group>
+        <mesh geometry={geo.cladBase} material={mats.base} />
+        <mesh geometry={geo.cladWall} material={mats.wall} castShadow receiveShadow />
+        <mesh geometry={geo.cladGables} material={mats.gable} />
+        <mesh geometry={geo.cladTrim} material={mats.trim} />
+        <mesh geometry={geo.cladGlow} material={mats.glow} />
+        <mesh geometry={geo.cladLamps} material={mats.lamp} />
+        <mesh geometry={geo.manDoor} material={mats.dark} />
       </group>
       {/* roll-up door: comes down to half open once the cladding is on */}
       <group position={[GABLE_X + 0.3, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
@@ -519,28 +544,17 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
       <group position={[GABLE_X + 4.4, 0, HALF - 0.5]} rotation={[0, Math.PI, 0]}>
         <mesh geometry={unit} material={mats.bed} position={[-0.3, 1.05, 0]} scale={[5.2, 0.24, 2.3]} castShadow />
         <mesh geometry={unit} material={mats.truck} position={[2.9, 1.55, 0]} scale={[1.9, 2.1, 2.3]} castShadow />
-        <mesh geometry={unit} material={mats.dark} position={[3.86, 1.95, 0]} scale={[0.04, 0.8, 1.9]} />
-        {/* rear window of the cab, seen from behind the load */}
-        <mesh geometry={unit} material={mats.dark} position={[1.94, 2.05, 0]} scale={[0.04, 0.5, 1.4]} />
-        {[-2.3, -1.2, 2.8].map((x) =>
-          [-1, 1].map((s) => (
-            <mesh key={`t${x}${s}`} position={[x, 0.48, s * 1.05]} rotation={[Math.PI / 2, 0, 0]} material={mats.tyre}>
-              <cylinderGeometry args={[0.48, 0.48, 0.32, 14]} />
-            </mesh>
-          )),
-        )}
+        {/* windscreen and the cab's rear window, seen from behind the load */}
+        <mesh geometry={geo.truckGlass} material={mats.dark} />
+        <mesh geometry={geo.truckTyres} material={mats.tyre} />
         {/* I-beams strapped on the bed */}
-        {[-0.7, 0, 0.7].map((z) => (
-          <mesh key={`b${z}`} geometry={unit} material={mats.primer} position={[-0.4, 1.38, z]} scale={[4.8, 0.42, 0.3]} castShadow />
-        ))}
-        {[-0.35, 0.35].map((z) => (
-          <mesh key={`c${z}`} geometry={unit} material={mats.primer} position={[-0.4, 1.8, z]} scale={[4.8, 0.42, 0.3]} castShadow />
-        ))}
+        <mesh geometry={geo.truckLoad} material={mats.primer} castShadow />
       </group>
 
       {/* mobile crane */}
       <group position={CRANE_BASE.toArray()}>
-        <mesh geometry={unit} material={mats.crane} position={[0, 0.95, 0]} scale={[7, 1.15, 2.5]} castShadow />
+        <mesh geometry={geo.craneBody} material={mats.crane} castShadow />
+        <mesh geometry={geo.craneTyres} material={mats.tyre} />
         <mesh geometry={unit} material={mats.dark} position={[2.8, 2.0, 0.65]} scale={[1.3, 1.15, 1]} castShadow />
         <mesh geometry={unit} material={mats.cab} position={[3.47, 2.1, 0.65]} scale={[0.02, 0.62, 0.82]} />
         <mesh position={[2.8, 2.72, 0.65]} material={mats.beacon}>
@@ -549,33 +563,15 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
         <mesh position={[-3.1, 1.7, 0]} material={mats.beacon}>
           <sphereGeometry args={[0.13, 10, 8]} />
         </mesh>
-        {[-2.5, -0.9, 0.9, 2.5].map((x) =>
-          [-1.15, 1.15].map((z) => (
-            <mesh key={`${x}${z}`} position={[x, 0.45, z]} rotation={[Math.PI / 2, 0, 0]} material={mats.tyre}>
-              <cylinderGeometry args={[0.45, 0.45, 0.36, 14]} />
-            </mesh>
-          )),
-        )}
-        {/* outriggers */}
-        {[-1, 1].map((s) =>
-          [-2.8, 2.8].map((x) => (
-            <mesh key={`o${s}${x}`} geometry={unit} material={mats.crane} position={[x, 0.35, s * 2.2]} scale={[0.32, 0.7, 1.9]} />
-          )),
-        )}
-        <mesh geometry={unit} material={mats.crane} position={[0, 1.85, 0]} scale={[1.9, 0.6, 1.9]} castShadow />
       </group>
       <group ref={boomRef} position={BOOM_PIVOT.toArray()}>
         {/* telescopic boom: the base section, and the fly section that runs out of it */}
         <mesh geometry={unit} material={mats.crane} position={[BOOM_BASE_LEN / 2, 0, 0]} scale={[BOOM_BASE_LEN, 0.5, 0.44]} castShadow />
-        {Array.from({ length: 5 }, (_, i) => 1.2 + i * 2.4).map((x) => (
-          <mesh key={`bl${x}`} geometry={unit} material={mats.boomLamp} position={[x, 0.3, 0]} scale={[0.15, 0.1, 0.15]} />
-        ))}
+        <mesh geometry={geo.baseLamps} material={mats.boomLamp} />
         <group ref={flyRef}>
           <mesh geometry={unit} material={mats.crane} position={[FLY_LEN / 2, 0, 0]} scale={[FLY_LEN, 0.32, 0.28]} castShadow />
           <mesh geometry={unit} material={mats.dark} position={[FLY_LEN, 0, 0]} scale={[0.6, 0.6, 0.6]} />
-          {Array.from({ length: 6 }, (_, i) => FLY_LEN - 0.6 - i * 2.2).map((x) => (
-            <mesh key={`fl${x}`} geometry={unit} material={mats.boomLamp} position={[x, 0.21, 0]} scale={[0.15, 0.1, 0.15]} />
-          ))}
+          <mesh geometry={geo.flyLamps} material={mats.boomLamp} />
           <mesh geometry={unit} material={mats.red} position={[FLY_LEN + 0.1, 0.38, 0]} scale={[0.2, 0.2, 0.2]} />
         </group>
       </group>

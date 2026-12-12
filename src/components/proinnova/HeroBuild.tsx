@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -8,7 +8,9 @@ import { BUILDING_FLOORS } from "./site";
 import { TIMELINE, floorsBuiltAt, floorsLitAt, stageAt, type Stage } from "./buildTimeline";
 
 // three.js is heavy and needs WebGL, so it is split out and only loaded in the browser.
-const BuildingScene = lazy(() => import("./BuildingScene"));
+// Memoised: the level meter re-renders this component as floors go up, and the whole 3D tree
+// must not be reconciled again each time (that costs a frame mid-scroll).
+const BuildingScene = memo(lazy(() => import("./BuildingScene")));
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -30,6 +32,7 @@ export default function HeroBuild({ onOverHeroChange }: HeroBuildProps) {
   const [sceneReady, setSceneReady] = useState(false);
   // Stop drawing the 3D scene once the hero has scrolled out of view.
   const [inView, setInView] = useState(true);
+  const handleReady = useCallback(() => setSceneReady(true), []);
 
   useEffect(() => {
     setCanRender3D(true);
@@ -118,7 +121,9 @@ export default function HeroBuild({ onOverHeroChange }: HeroBuildProps) {
     { scope: sectionRef },
   );
 
-  const lighting = stage === "Iluminación" || stage === "Entrega";
+  // The meter switches to lit floors only once every floor is lit, so the count never steps
+  // backwards (08 built, then 06 lit) in the middle of the scroll.
+  const lighting = (stage === "Iluminación" || stage === "Entrega") && floorsLit >= BUILDING_FLOORS;
   const shown = lighting ? floorsLit : floorsBuilt;
 
   return (
@@ -129,7 +134,7 @@ export default function HeroBuild({ onOverHeroChange }: HeroBuildProps) {
             <BuildingScene
               progressRef={progressRef}
               active={inView}
-              onReady={() => setSceneReady(true)}
+              onReady={handleReady}
             />
           </Suspense>
         )}
@@ -171,7 +176,7 @@ export default function HeroBuild({ onOverHeroChange }: HeroBuildProps) {
       </div>
 
       <div className="hero-build__meter" aria-hidden="true">
-        {/* Once the frame is topped out the meter starts counting lit floors instead. */}
+        {/* Once every floor is lit the meter switches to counting lit floors. */}
         <span className="hero-build__meter-label">{lighting ? "Encendidos" : "Niveles"}</span>
         <span className="hero-build__meter-count">
           {pad(shown)}
