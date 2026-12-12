@@ -198,6 +198,9 @@ export default function ServicesInteractive() {
             >
               Cotizar mi casa por WhatsApp →
             </a>
+            <a className="services__all" href={servicePath("construccion-de-casas")} data-cursor="interactive">
+              Ver construcción de casas →
+            </a>
             <a className="services__all" href={servicePath("diseno-arquitectonico")} data-cursor="interactive">
               Ver diseño y planos →
             </a>

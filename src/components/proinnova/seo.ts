@@ -4,6 +4,7 @@
  */
 import { CONTACT, SITE_URL } from "./site";
 import { HOME_FAQS, HUB, SERVICES, servicePath, type Service } from "./services";
+import { GUIDES, guidePath, type Guide } from "./guides";
 
 // Brand first: "Grupo Proinnova" competes with unrelated namesakes (an agricultural project, a
 // Spanish firm), so the name leads; "empresa constructora en Guatemala" carries the head search.
@@ -76,11 +77,6 @@ const organization = {
         "@type": "Offer",
         itemOffered: { "@type": "Service", name: s.name, url: abs(servicePath(s.slug)) },
       })),
-      // Houses live in a block of the home page (#casas), not on a page of their own.
-      {
-        "@type": "Offer",
-        itemOffered: { "@type": "Service", name: "Diseño y construcción de casas", url: abs("/#casas") },
-      },
     ],
   },
 };
@@ -148,6 +144,51 @@ function serviceMeta(s: Service): PageMeta {
   };
 }
 
+function guideMeta(g: Guide): PageMeta {
+  const url = abs(guidePath(g.slug));
+  return {
+    id: `guia:${g.slug}`,
+    path: guidePath(g.slug),
+    title: g.seoTitle,
+    description: g.seoDescription,
+    image: abs(g.heroJpg),
+    preload: g.hero.src,
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@graph": [
+        organization,
+        website,
+        {
+          "@type": "Article",
+          "@id": `${url}#guia`,
+          headline: g.h1,
+          description: g.seoDescription,
+          url,
+          image: abs(g.heroJpg),
+          inLanguage: "es-GT",
+          datePublished: g.published,
+          dateModified: g.published,
+          author: { "@id": ORG_ID },
+          publisher: { "@id": ORG_ID },
+          mainEntityOfPage: url,
+        },
+        breadcrumbs([
+          { name: "Inicio", path: "/" },
+          { name: g.name, path: guidePath(g.slug) },
+        ]),
+        {
+          "@type": "FAQPage",
+          mainEntity: g.faqs.map((f) => ({
+            "@type": "Question",
+            name: f.q,
+            acceptedAnswer: { "@type": "Answer", text: f.a },
+          })),
+        },
+      ],
+    },
+  };
+}
+
 export function pageMetas(): PageMeta[] {
   return [
     {
@@ -202,6 +243,7 @@ export function pageMetas(): PageMeta[] {
       },
     },
     ...SERVICES.map(serviceMeta),
+    ...GUIDES.map(guideMeta),
     {
       id: "404",
       path: "/404.html",
@@ -234,7 +276,10 @@ export function llmsTxt(): string {
     "## Servicios",
     "",
     ...SERVICES.map((s) => `- [${s.h1}](${abs(servicePath(s.slug))}): ${s.seoDescription}`),
-    `- [Diseño y construcción de casas](${SITE_URL}/#casas): diseño de la casa, planos, licencia de construcción y obra llave en mano, con presupuesto desglosado.`,
+    "",
+    "## Guías",
+    "",
+    ...GUIDES.map((g) => `- [${g.h1}](${abs(guidePath(g.slug))}): ${g.seoDescription}`),
     "",
     "## Empresa",
     "",

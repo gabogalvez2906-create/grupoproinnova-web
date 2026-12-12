@@ -45,6 +45,9 @@ export default function SiteFooter() {
               <a href="/#casos">Casos de éxito</a>
             </li>
             <li>
+              <a href="/guia/como-elegir-constructora-en-guatemala/">Cómo elegir una constructora</a>
+            </li>
+            <li>
               <a href="#contacto">Contacto</a>
             </li>
           </ul>
