@@ -38,6 +38,7 @@ import interiorObraGris from "../../assets/obra/interior-obra-gris-atardecer.web
 import recepcion from "../../assets/obra/recepcion-corporativa.webp";
 import recepcionJpg from "../../assets/obra/recepcion-corporativa.jpg";
 import residencia from "../../assets/obra/residencia-fachada-madera.webp";
+import residenciaJpg from "../../assets/obra/residencia-fachada-madera.jpg";
 import ingenierosPlanos from "../../assets/obra/ingenieros-revisando-planos.webp";
 import ingenierosPlanosJpg from "../../assets/obra/ingenieros-revisando-planos.jpg";
 
@@ -462,8 +463,81 @@ export const SERVICES: Service[] = [
         a: "Tenemos capacidad para sostener más de ocho obras en simultáneo, cada una con su propia supervisión.",
       },
     ],
-    related: ["obra-civil", "diseno-arquitectonico", "acabados"],
+    related: ["construccion-de-casas", "obra-civil", "diseno-arquitectonico"],
     contactTitle: "Hablemos de su edificio.",
+  },
+  {
+    slug: "construccion-de-casas",
+    name: "Construcción de casas",
+    summary: "Casas llave en mano: diseño, planos, licencia, obra gris y acabados.",
+    seoTitle: "Construcción de Casas en Guatemala | Grupo Proinnova",
+    seoDescription:
+      "Construcción de casas llave en mano en Guatemala: diseño, planos, licencia, obra gris y acabados con un solo responsable. Cotice por WhatsApp.",
+    eyebrow: "Construcción residencial · Guatemala",
+    h1: "Construcción de casas llave en mano en Guatemala",
+    lead: "Diseñamos y construimos su casa con un solo equipo y un solo responsable: planos, licencia de construcción, obra gris y acabados, con un presupuesto desglosado antes de empezar.",
+    hero: { src: residencia, alt: "Casa residencial terminada con fachada de madera y concreto" },
+    heroJpg: residenciaJpg,
+    facts: [
+      { label: "Tipo de obra", value: "Casas y ampliaciones" },
+      { label: "Modalidad", value: "Llave en mano o por fases" },
+      { label: "Cobertura", value: "Todo Guatemala" },
+    ],
+    intro: {
+      title: "Su casa, con un solo responsable de principio a fin.",
+      paragraphs: [
+        "Construir una casa es una de las inversiones más grandes de una familia, y casi siempre se complica en el mismo punto: cuando el diseño, la obra gris, las instalaciones y los acabados quedan en manos distintas y nadie responde por el conjunto. Por eso trabajamos con un solo equipo que diseña, presupuesta y construye la casa completa.",
+        "Empezamos por el terreno y por cómo vive su familia: cuántos ambientes necesita, cómo entra la luz, dónde conviene ubicar el parqueo y qué espacio quiere dejar para crecer. Con eso hacemos el diseño arquitectónico, los planos constructivos y el cálculo estructural, y gestionamos la licencia de construcción.",
+        "Durante la obra usted tiene un presupuesto desglosado por actividad, un cronograma por escrito y supervisión técnica en cada etapa. Si ya tiene planos, construimos su diseño; si ya empezó la obra, entramos en la fase que necesite.",
+      ],
+    },
+    scope: {
+      title: "Todo lo que lleva su casa, bajo un mismo contrato",
+      items: [
+        { title: "Diseño y planos", desc: "Diseño arquitectónico, planos constructivos y cálculo estructural pensados para su terreno." },
+        { title: "Licencia de construcción", desc: "Preparamos la documentación y gestionamos la licencia ante la municipalidad." },
+        { title: "Cimentación y obra gris", desc: "Terracería, cimientos, muros, columnas y losas, con supervisión en cada fundición." },
+        { title: "Instalaciones", desc: "Electricidad, agua potable, drenajes y preparación para calentador, cisterna o paneles." },
+        { title: "Acabados", desc: "Pisos, azulejo, tablayeso, cielos, pintura, puertas y ventanería." },
+        { title: "Ampliaciones y segundos niveles", desc: "Ampliamos casas existentes y construimos segundos niveles sobre estructuras revisadas." },
+      ],
+    },
+    gallery: {
+      title: "Obra residencial",
+      photos: [
+        { src: residencia, alt: "Casa residencial terminada con fachada de madera y concreto" },
+        { src: obrerosColado, alt: "Cuadrilla fundiendo una losa de concreto con supervisión en obra" },
+        { src: ingenierosPlanos, alt: "Ingenieros revisando los planos de una obra" },
+      ],
+    },
+    faqs: [
+      {
+        q: "¿Cuánto cuesta construir una casa en Guatemala?",
+        a: "Depende del área, el número de niveles, el tipo de terreno, el sistema constructivo y el nivel de acabados. No damos precios por metro cuadrado a ciegas: visitamos el terreno, definimos el alcance con usted y le entregamos un presupuesto desglosado por actividad, sin costos ocultos.",
+      },
+      {
+        q: "¿Qué incluye construir una casa llave en mano?",
+        a: "Que un solo equipo se encarga de todo: diseño, planos, licencia de construcción, obra gris, instalaciones y acabados. Usted recibe la casa terminada y lista para habitar, con un solo responsable durante todo el proyecto.",
+      },
+      {
+        q: "¿Se encargan de la licencia de construcción?",
+        a: "Sí. Preparamos los planos y la documentación que pide la municipalidad y gestionamos la licencia antes de empezar la obra.",
+      },
+      {
+        q: "¿Construyen casas fuera de la Ciudad de Guatemala?",
+        a: "Sí. Construimos en todo el país. La primera visita al terreno sirve para definir el alcance, la logística y el presupuesto de la obra.",
+      },
+      {
+        q: "¿Pueden ampliar mi casa o construir un segundo nivel?",
+        a: "Sí. Primero revisamos la estructura existente para confirmar que soporta la ampliación, y después diseñamos y construimos el nuevo espacio.",
+      },
+      {
+        q: "¿Qué necesito para empezar?",
+        a: "La ubicación del terreno y una idea de lo que quiere construir. Si ya tiene planos, mejor. Con eso agendamos la primera visita y preparamos el presupuesto.",
+      },
+    ],
+    related: ["diseno-arquitectonico", "construccion-de-edificios", "acabados"],
+    contactTitle: "Cotice la construcción de su casa.",
   },
   {
     slug: "acabados",
@@ -596,7 +670,7 @@ export const SERVICES: Service[] = [
         a: "Porque es la forma de evitar choques entre tuberías, ductos y estructura, que en obra se traducen en demoliciones, retrasos y sobrecostos.",
       },
     ],
-    related: ["construccion-de-edificios", "remodelaciones", "naves-industriales"],
+    related: ["construccion-de-casas", "construccion-de-edificios", "remodelaciones"],
     contactTitle: "Empecemos por el diseño.",
   },
   {
@@ -809,7 +883,7 @@ export const servicePath = (slug: string) => `/servicios/${slug}/`;
 export const HUB = {
   seoTitle: "Servicios de Construcción en Guatemala | Grupo Proinnova",
   seoDescription:
-    "Servicios de construcción en Guatemala: naves industriales, edificios, locales, remodelaciones, obra civil, estructuras metálicas, acabados y diseño.",
+    "Servicios de construcción en Guatemala: casas, edificios, naves industriales, bodegas, locales, remodelaciones, obra civil, estructuras metálicas y acabados.",
   eyebrow: "Constructora en Guatemala",
   h1: "Servicios de construcción en Guatemala",
   lead: "Diseño, obra civil, estructuras, instalaciones y acabados bajo un solo contrato. Elija el tipo de proyecto y conozca qué incluye.",
