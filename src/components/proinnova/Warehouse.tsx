@@ -306,6 +306,20 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
   );
 
   const frameRefs = useRef<(THREE.Group | null)[]>([]);
+  // Each frame fades in as the crane brings it into view, instead of popping in mid-air.
+  // Its own copy of the material (same shader, so nothing new to compile) carries the fade.
+  const frameMats = useMemo(
+    () =>
+      Array.from({ length: FRAMES }, (_, k) => {
+        const m = (k === 0 || k === FRAMES - 1 ? mats.steel : mats.primer).clone();
+        m.transparent = true;
+        m.opacity = 0;
+        return m;
+      }),
+    [mats],
+  );
+  useEffect(() => () => frameMats.forEach((m) => m.dispose()), [frameMats]);
+  const hookSmooth = useRef<number | null>(null);
   const braceRef = useRef<THREE.Mesh>(null);
   const purlinRef = useRef<THREE.InstancedMesh>(null);
   const roofRefs = useRef<(THREE.Mesh | null)[]>([]);
@@ -339,7 +353,7 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
   const tipWorld = useMemo(() => new THREE.Vector3(), []);
   const target = useMemo(() => new THREE.Vector3(), []);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, dt) => {
     const p = progressRef.current.value;
     const dusk = duskValue(p);
     const t = clock.elapsedTime;
@@ -355,6 +369,8 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
       if (!g) continue;
       const ft = framePhase(p, k);
       g.visible = ft > 0.001;
+      const fm = frameMats[k];
+      if (fm) fm.opacity = easeOutCubic(range(ft, 0, 0.3));
       const lift = 1 - easeOutCubic(ft);
       g.position.y = lift * LIFT;
       g.rotation.x = Math.sin(t * 1.3 + k) * 0.05 * lift;
@@ -435,12 +451,17 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
     // Mobile crane: the boom tracks the frame being lifted, then swings clear and parks.
     const boom = boomRef.current;
     if (boom) {
-      if (active >= 0) {
-        target.set(frameX(active), 0, 0);
-      } else {
-        // Before the first lift and after the last one the boom faces the back frame.
-        target.set(frameX(0), 0, 0);
+      // The boom works on the frame being lifted; between two lifts it already waits over the
+      // next one (it used to swing back to the far end for a moment, which read as a jerk).
+      let next = 0;
+      for (let order = 0; order < FRAMES; order++) {
+        const k = FRAMES - 1 - order;
+        if (framePhase(p, k) < 0.999) {
+          next = k;
+          break;
+        }
       }
+      target.set(frameX(active >= 0 ? active : next), 0, 0);
       const dx = target.x - BOOM_PIVOT.x;
       const dz = target.z - BOOM_PIVOT.z;
       const horiz = Math.hypot(dx, dz);
@@ -462,7 +483,11 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
       // Hook line hangs straight down from the boom head.
       tipWorld.set(Math.cos(pitch) * len, Math.sin(pitch) * len, 0);
       tipWorld.applyAxisAngle(UP, yaw).add(BOOM_PIVOT);
-      const hookY = active >= 0 ? RIDGE + activeLift * LIFT + 0.4 : tipWorld.y - 2.4;
+      // The hook eases between lifts instead of snapping up to the boom head.
+      const hookGoal = active >= 0 ? RIDGE + activeLift * LIFT + 0.4 : tipWorld.y - 2.4;
+      const prevHook = hookSmooth.current ?? hookGoal;
+      const hookY = active >= 0 ? hookGoal : prevHook + (hookGoal - prevHook) * (1 - Math.exp(-Math.min(dt, 0.1) * 4));
+      hookSmooth.current = hookY;
       const cableLen = Math.max(tipWorld.y - hookY, 0.2);
       const cable = cableRef.current;
       if (cable) {
@@ -494,7 +519,7 @@ export function Warehouse({ progressRef }: { progressRef: ProgressRef }) {
         return (
           <group key={k} position={[frameX(k), 0, 0]}>
             <group ref={(el) => void (frameRefs.current[k] = el)}>
-              <mesh geometry={geo.frame} material={end ? mats.steel : mats.primer} castShadow />
+              <mesh geometry={geo.frame} material={frameMats[k] ?? mats.primer} castShadow />
               {/* obstruction light on the end frames' apex */}
               {end && <mesh geometry={unit} material={mats.red} position={[0, RIDGE + 0.72, 0]} scale={[0.18, 0.18, 0.18]} />}
             </group>

@@ -705,6 +705,10 @@
     text-transform: uppercase;
     color: var(--pi-on-dark-soft);
     writing-mode: vertical-rl;
+    /* Fixed length for the longest word, so the meter never shifts when the label changes. */
+    block-size: auto;
+    inline-size: 10em;
+    text-align: center;
   }
 
   .hero-build__meter-stage {
