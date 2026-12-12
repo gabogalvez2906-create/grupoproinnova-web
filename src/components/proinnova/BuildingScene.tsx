@@ -5,7 +5,6 @@ import { ToneMappingMode, type BloomEffect } from "postprocessing";
 import * as THREE from "three";
 
 import { BUILDING_FLOORS } from "./site";
-import { Warehouse, WAREHOUSE_POS } from "./Warehouse";
 import {
   clamp01,
   easeInOutCubic,
@@ -40,7 +39,6 @@ const SLAB_Z = PLAN_Z + COL_W + OVERHANG * 2;
 const FACADE_X = PLAN_X + COL_W + 0.06;
 const FACADE_Z = PLAN_Z + COL_W + 0.06;
 const TOP = FLOORS * FLOOR_H;
-const GROUND_FACADE_STRETCH = (FLOOR_H - 0.02) / (FLOOR_H - SLAB_T);
 
 /** Low sun behind the structure, a few degrees above the horizon. */
 const SUN_DIR = new THREE.Vector3(0.309, 0.1, -0.951).normalize();
@@ -387,11 +385,23 @@ function City({ progressRef }: { progressRef: ProgressRef }) {
 
 /* ---------------------------------------------------------------- building */
 
-function makeFacadeTextures(cols: number, seed: number) {
+/** Window panes per structural bay. Every face uses the same pane, aligned to the columns. */
+const PANES_PER_BAY = 3;
+
+/**
+ * Curtain wall for one face of one floor. Panes are drawn in world units (BAY / 3 wide), so the
+ * windows on the long and the short faces are exactly the same size and every mullion lines up
+ * with the floor above and below. The strip outside the outer columns is a solid corner panel.
+ */
+function makeFacadeTextures(bays: number, faceWidth: number, seed: number) {
   const rand = mulberry32(seed);
-  const cw = 28;
-  const w = cols * cw;
+  const ppu = 32;
+  const w = Math.round(faceWidth * ppu);
   const h = 72;
+  const sx = w / faceWidth;
+  const paneW = BAY / PANES_PER_BAY;
+  const corner = (faceWidth - bays * BAY) / 2;
+  const cols = bays * PANES_PER_BAY;
   const glass = document.createElement("canvas");
   const glow = document.createElement("canvas");
   // Grey per window = the moment it switches on, so they light one by one.
@@ -415,23 +425,28 @@ function makeFacadeTextures(cols: number, seed: number) {
   o.fillRect(0, 0, w, h);
 
   for (let c = 0; c < cols; c++) {
-    const x = c * cw;
-    {
-      const warm = 28 + rand() * 16;
-      const light = 44 + rand() * 20;
-      e.fillStyle = `hsl(${warm}, 62%, ${light}%)`;
-      // Some rooms have the blinds half down.
-      const top = rand() < 0.3 ? h * (0.06 + rand() * 0.1) : 3;
-      e.fillRect(x + 2, top, cw - 4, h - top - 3);
-      const at = Math.round((0.04 + rand() * 0.82) * 255);
-      o.fillStyle = `rgb(${at},${at},${at})`;
-      o.fillRect(x, 0, cw, h);
-    }
+    const x0 = (corner + c * paneW) * sx;
+    const x1 = (corner + (c + 1) * paneW) * sx;
+    // Same pane, same height everywhere; only the warmth of the room light varies a little.
+    const warm = 32 + rand() * 8;
+    const light = 52 + rand() * 8;
+    e.fillStyle = `hsl(${warm}, 62%, ${light}%)`;
+    e.fillRect(x0 + 2, 3, x1 - x0 - 4, h - 6);
+    const at = Math.round((0.04 + rand() * 0.82) * 255);
+    o.fillStyle = `rgb(${at},${at},${at})`;
+    o.fillRect(Math.floor(x0), 0, Math.ceil(x1 - x0), h);
   }
-  // Mullions and transom.
+  // Mullions on every pane line (heavier on the column lines), transom, head and sill,
+  // and solid corner panels outside the outer columns.
   for (const ctx of [g, e]) {
     ctx.fillStyle = ctx === g ? "#0e0f12" : "#000";
-    for (let c = 0; c <= cols; c++) ctx.fillRect(c * cw - 1.5, 0, 3, h);
+    for (let c = 0; c <= cols; c++) {
+      const x = (corner + c * paneW) * sx;
+      const t = c % PANES_PER_BAY === 0 ? 5 : 3;
+      ctx.fillRect(x - t / 2, 0, t, h);
+    }
+    ctx.fillRect(0, 0, corner * sx, h);
+    ctx.fillRect(w - corner * sx, 0, corner * sx, h);
     ctx.fillRect(0, h * 0.72, w, 3);
     ctx.fillRect(0, 0, w, 3);
     ctx.fillRect(0, h - 3, w, 3);
@@ -506,8 +521,8 @@ function Level({ index, progressRef, assets }: { index: number; progressRef: Pro
   const slabMaterial = useMemo(() => assets.mat.slab.clone(), [assets]);
 
   const facadeMaterials = useMemo(() => {
-    const front = makeFacadeTextures(10, 101 + index * 17);
-    const side = makeFacadeTextures(7, 303 + index * 23);
+    const front = makeFacadeTextures(COLS_X - 1, FACADE_X, 101 + index * 17);
+    const side = makeFacadeTextures(COLS_Z - 1, FACADE_Z, 303 + index * 23);
     const make = (tex: ReturnType<typeof makeFacadeTextures>) => {
       const m = new THREE.MeshStandardMaterial({
         color: "#ffffff",
@@ -656,9 +671,7 @@ function Level({ index, progressRef, assets }: { index: number; progressRef: Pro
     const facade = facadeRef.current;
     if (facade) {
       facade.visible = ft > 0.001;
-      // The ground floor has no slab under it: its glass starts at grade, so it is stretched to
-      // reach the first slab instead of leaving a dark band under it.
-      facade.scale.y = Math.max(ft * (index === 0 ? GROUND_FACADE_STRETCH : 1), 0.0001);
+      facade.scale.y = Math.max(ft, 0.0001);
       const glow = glowGain(p);
       const t = clock.elapsedTime;
       for (const m of [facadeMaterials[0], facadeMaterials[4]]) {
@@ -740,7 +753,7 @@ function Level({ index, progressRef, assets }: { index: number; progressRef: Pro
         ref={facadeRef}
         geometry={geo.facade}
         material={facadeMaterials}
-        position={[0, baseY + (index === 0 ? 0.02 : SLAB_T), 0]}
+        position={[0, baseY + SLAB_T, 0]}
         castShadow
       />
     </group>
@@ -950,8 +963,14 @@ function Crane({ progressRef }: { progressRef: ProgressRef }) {
     // Work lights strike up as the sun sets, with a faint shimmer.
     const on = range(duskValue(p), 0.12, 0.65);
     const shimmer = 0.94 + 0.06 * Math.sin(clock.elapsedTime * 5.1);
-    lampMat.color.setRGB(2.6 * on * shimmer, 1.9 * on * shimmer, 1.0 * on * shimmer);
-    floodMat.color.setRGB(5 * on, 4.2 * on, 3 * on);
+    // Off, the lamps take the crane's own colour so they read as fittings, not black dots.
+    const off = 1 - on;
+    lampMat.color.setRGB(
+      0.4 * off + 2.6 * on * shimmer,
+      0.27 * off + 1.9 * on * shimmer,
+      0.14 * off + 1.0 * on * shimmer,
+    );
+    floodMat.color.setRGB(0.4 * off + 5 * on, 0.27 * off + 4.2 * on, 0.14 * off + 3 * on);
     cabMat.color.setRGB(2.4 * on, 1.7 * on, 0.8 * on);
     coneMat.opacity = 0.16 * on;
     // A climbing crane: the mast is extended as the floors go up, so its jib always works
@@ -989,7 +1008,7 @@ function Crane({ progressRef }: { progressRef: ProgressRef }) {
       </instancedMesh>
 
       <instancedMesh ref={lampsRef} args={[undefined, undefined, lamps.length]} material={lampMat} frustumCulled={false}>
-        <sphereGeometry args={[0.11, 8, 6]} />
+        <sphereGeometry args={[0.08, 8, 6]} />
       </instancedMesh>
 
       <mesh position={[0, MAST_H + 1.15, 0]} material={beacon}>
@@ -1050,6 +1069,11 @@ function Site() {
       <mesh position={[0, 0.01, 0]} receiveShadow>
         <boxGeometry args={[SLAB_X + 5, 0.04, SLAB_Z + 5]} />
         <meshStandardMaterial color="#6a6158" roughness={0.95} />
+      </mesh>
+      {/* Foundation slab: the ground floor's glass sits on it, so every floor has the same band. */}
+      <mesh position={[0, SLAB_T / 2, 0]} castShadow receiveShadow>
+        <boxGeometry args={[SLAB_X, SLAB_T, SLAB_Z]} />
+        <meshStandardMaterial color="#bdb6ab" roughness={0.9} />
       </mesh>
       {/* site office containers */}
       <mesh position={[PLAN_X / 2 + 7, 0.65, -PLAN_Z / 2 - 5.5]} rotation={[0, 0.35, 0]} castShadow receiveShadow>
@@ -1323,40 +1347,11 @@ function BloomDriver({
 
 /** How much taller than the screen the landscape frame is (bigger = tower sits lower). */
 const LAND_DROP = 1.24;
-const FRAME_CENTRE = 0.68;
-const ORBIT_FROM = -0.85;
-const ORBIT_SWEEP = 0.16;
-/** Screen-right direction at mid-orbit: the warehouse stands on the other side of it. */
-const PAIR_AXIS = new THREE.Vector3(
-  Math.cos(ORBIT_FROM + ORBIT_SWEEP / 2),
-  0,
-  -Math.sin(ORBIT_FROM + ORBIT_SWEEP / 2),
-);
-
-/**
- * Act one belongs to the warehouse: the camera opens low and close on it, with the tower rising
- * behind on the right, then cranes up and pulls back to the two-shot of act two, where the lit
- * tower and the finished warehouse share the frame.
- */
-const ACT_ONE = {
-  pivot: new THREE.Vector3(...WAREHOUSE_POS).multiplyScalar(0.8),
-  orbit: -0.7,
-  radius: 50,
-  height: 4,
-  shift: 2,
-  lookY: 6,
-  portrait: { radius: 110, height: 4, shift: 1.5, lookY: 9 },
-} as const;
-/** Scroll window of the move from act one to act two. */
-const ACT_BLEND: [number, number] = [0.38, 0.8];
-
 function CameraRig({ progressRef, onReady }: { progressRef: ProgressRef; onReady?: (() => void) | undefined }) {
   const { camera, size } = useThree();
   const look = useMemo(() => new THREE.Vector3(0, 3, 0), []);
   const lookTarget = useMemo(() => new THREE.Vector3(), []);
   const posTarget = useMemo(() => new THREE.Vector3(), []);
-  const actPos = useMemo(() => new THREE.Vector3(), []);
-  const actLook = useMemo(() => new THREE.Vector3(), []);
   const pointer = useRef({ x: 0, y: 0 });
   const startedAt = useRef<number | null>(null);
   const readyFired = useRef(false);
@@ -1366,21 +1361,17 @@ function CameraRig({ progressRef, onReady }: { progressRef: ProgressRef; onReady
     const cam = camera as THREE.PerspectiveCamera;
     const portrait = size.width / size.height < 0.9;
 
-    // Frame the scene off-centre: right of the headline on wide screens, above it on tall ones.
+    // Frame the tower off-centre: right of the headline on wide screens, above it on tall ones.
     const key = `${size.width}x${size.height}`;
     if (key !== lastSize.current) {
       lastSize.current = key;
-      // The headline sits on the left; the frame centre lands at 68 % of the width so the
-      // tower and the warehouse beside it share the right side of the screen.
-      const fullW = portrait ? size.width : size.width * 2 * FRAME_CENTRE;
+      const fullW = portrait ? size.width : size.width * 1.4;
       // Landscape: render the top part of a taller frame, which drops the tower lower on
       // screen and leaves headroom for the crane's jib and its work lights.
       const fullH = portrait ? size.height * 1.62 : size.height * LAND_DROP;
       // Widen the full frame by the same factor so the visible slice keeps a 36° view.
       cam.fov = portrait ? 50 : (2 * Math.atan(LAND_DROP * Math.tan((18 * Math.PI) / 180)) * 180) / Math.PI;
       cam.aspect = fullW / fullH;
-      // Phones: the scene sits in the top half, a little lower and larger than before so the
-      // warehouse and the tower read clearly above the headline.
       cam.setViewOffset(fullW, fullH, 0, portrait ? size.height * 0.525 : 0, size.width, size.height);
       cam.updateProjectionMatrix();
     }
@@ -1396,29 +1387,17 @@ function CameraRig({ progressRef, onReady }: { progressRef: ProgressRef; onReady
     const built = Math.min(TOP, structureValue(p) * TOP);
     const settle = range(p, 0.78, 1);
     const idle = Math.sin(state.clock.elapsedTime * 0.11) * 0.018;
-    const sway = pointer.current.x * 0.04;
-    const bob = pointer.current.y * 0.45 + Math.cos(state.clock.elapsedTime * 0.09) * 0.22;
+    const orbit = -0.78 + 0.42 * cp + idle + (1 - intro) * -0.12 + pointer.current.x * 0.04;
+    const radius = (17.5 + built * 1.15 + 3.4 * settle + (1 - intro) * 9) * (portrait ? 3.4 : 1.08);
+    const height =
+      0.9 +
+      built * 0.55 +
+      2.4 * settle +
+      pointer.current.y * 0.45 +
+      Math.cos(state.clock.elapsedTime * 0.09) * 0.22;
 
-    // Act two: a short, slow orbit round the pair.
-    const orbit = ORBIT_FROM + ORBIT_SWEEP * cp + idle + (1 - intro) * -0.12 + sway;
-    const radius = (29.5 + built * 1.15 + 3.4 * settle + (1 - intro) * 9) * (portrait ? 2.6 : 1.15);
-    const height = 0.9 + built * 0.55 + 2.4 * settle + bob;
     posTarget.set(Math.sin(orbit) * radius, height, Math.cos(orbit) * radius);
-    // Aim between the tower and the warehouse so both stay in frame.
-    const shift = portrait ? -8 : -6;
-    lookTarget.set(PAIR_AXIS.x * shift, 1.5 + built * 0.5, PAIR_AXIS.z * shift);
-
-    // Act one: low and close on the warehouse, pushing in a little while its frames go up.
-    const blend = easeInOutCubic(range(p, ACT_BLEND[0], ACT_BLEND[1]));
-    if (blend < 1) {
-      const a = portrait ? ACT_ONE.portrait : ACT_ONE;
-      const o = ACT_ONE.orbit + idle + (1 - intro) * -0.12 + sway;
-      const r = a.radius * (1 - 0.06 * easeInOutCubic(range(p, 0, ACT_BLEND[0]))) + (1 - intro) * 9;
-      actPos.set(Math.sin(o) * r, a.height + bob, Math.cos(o) * r).add(ACT_ONE.pivot);
-      actLook.set(Math.cos(o) * a.shift, a.lookY, -Math.sin(o) * a.shift).add(ACT_ONE.pivot);
-      posTarget.lerpVectors(actPos, posTarget, blend);
-      lookTarget.lerpVectors(actLook, lookTarget, blend);
-    }
+    lookTarget.set(0, 1.5 + built * 0.5, 0);
 
     // Phones see the scene from further away, so the same haze would wash it out.
     const fog = state.scene.fog;
@@ -1531,7 +1510,6 @@ export default function BuildingScene({
       <Floodlights progressRef={progressRef} />
       <Building progressRef={progressRef} />
       <Crane progressRef={progressRef} />
-      <Warehouse progressRef={progressRef} />
       <Dust />
       <Prewarm />
 
