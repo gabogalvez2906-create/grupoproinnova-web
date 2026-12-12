@@ -5,7 +5,7 @@ import { ToneMappingMode, type BloomEffect } from "postprocessing";
 import * as THREE from "three";
 
 import { BUILDING_FLOORS } from "./site";
-import { Warehouse } from "./Warehouse";
+import { Warehouse, WAREHOUSE_POS } from "./Warehouse";
 import {
   clamp01,
   easeInOutCubic,
@@ -85,7 +85,7 @@ function mulberry32(seed: number) {
   };
 }
 
-/** Descent of floor `i`'s slab: 0 = not yet lifted, 1 = set in place. */
+/** Pour of floor `i`'s slab: 0 = not started, 1 = poured. */
 function slabDrop(p: number, i: number) {
   return range(floorPhase(structureValue(p), i), 0.42, 0.82);
 }
@@ -634,19 +634,15 @@ function Level({ index, progressRef, assets }: { index: number; progressRef: Pro
       shores.scale.y = Math.max(formT, 0.0001);
     }
 
-    // The crane lowers the slab into place.
+    // The slab is poured in place on its formwork: it spreads across the floor from one edge,
+    // so nothing hangs in the air above the frame.
     const slab = slabRef.current;
     if (slab) {
-      const drop = slabDrop(p, index);
-      slab.visible = drop > 0;
-      slab.position.y = baseY + FLOOR_H + SLAB_T / 2 + (1 - easeOutCubic(drop)) * 6;
-      const opacity = range(drop, 0, 0.15);
-      const transparent = opacity < 0.999;
-      if (slabMaterial.transparent !== transparent) {
-        slabMaterial.transparent = transparent;
-        slabMaterial.needsUpdate = true;
-      }
-      slabMaterial.opacity = opacity;
+      const pour = easeOutCubic(slabDrop(p, index));
+      slab.visible = pour > 0.001;
+      slab.position.y = baseY + FLOOR_H + SLAB_T / 2;
+      slab.scale.x = Math.max(pour, 0.0001);
+      slab.position.x = -(SLAB_X / 2) * (1 - pour);
     }
 
     // Edge protection goes on after the pour and comes off when the glass arrives.
@@ -878,6 +874,7 @@ function Crane({ progressRef }: { progressRef: ProgressRef }) {
   const cableRef = useRef<THREE.Mesh>(null);
   const members = useMemo(latticeMatrices, []);
   const hookY = useRef(MAST_H - 4);
+  const rigRef = useRef<THREE.Group>(null);
 
   // Night-shift lighting: a string of work lamps up the mast and along the jib,
   // a floodlight at the trolley and a lit cab, so the crane still reads at dusk.
@@ -956,17 +953,23 @@ function Crane({ progressRef }: { progressRef: ProgressRef }) {
     floodMat.color.setRGB(5 * on, 4.2 * on, 3 * on);
     cabMat.color.setRGB(2.4 * on, 1.7 * on, 0.8 * on);
     coneMat.opacity = 0.16 * on;
+    // A climbing crane: the mast is extended as the floors go up, so its jib always works
+    // just above the top floor instead of towering over a two-storey frame (the part of the
+    // mast below grade is hidden by the ground).
+    const climb = Math.min(TOP, structureValue(p) * TOP) - TOP;
+    if (rigRef.current) rigRef.current.position.y = climb;
     // Follow whichever slab is currently being lowered.
-    let target = MAST_H - 4;
+    let target = MAST_H + climb - 4;
     for (let i = FLOORS - 1; i >= 0; i--) {
       const drop = slabDrop(p, i);
       if (drop > 0 && drop < 1) {
-        target = i * FLOOR_H + FLOOR_H + SLAB_T / 2 + (1 - easeOutCubic(drop)) * 6 + 0.35;
+        // The concrete skip hangs just above the pour front.
+        target = i * FLOOR_H + FLOOR_H + SLAB_T / 2 + 1.1 + (1 - easeOutCubic(drop)) * 0.6;
         break;
       }
     }
     hookY.current += (target - hookY.current) * (1 - Math.exp(-dt * 6));
-    const drop = MAST_H - hookY.current;
+    const drop = MAST_H + climb - hookY.current;
     const hook = hookRef.current;
     if (hook) hook.position.y = -drop;
     const cable = cableRef.current;
@@ -978,6 +981,7 @@ function Crane({ progressRef }: { progressRef: ProgressRef }) {
 
   return (
     <group position={MAST_POS}>
+      <group ref={rigRef}>
       <instancedMesh ref={latticeRef} args={[undefined, undefined, members.length]} frustumCulled={false} castShadow>
         <boxGeometry />
         <meshStandardMaterial color="#a98b62" roughness={0.55} metalness={0.35} />
@@ -1028,6 +1032,7 @@ function Crane({ progressRef }: { progressRef: ProgressRef }) {
           </group>
         </group>
       </group>
+      </group>
     </group>
   );
 }
@@ -1068,13 +1073,14 @@ function Site() {
   );
 }
 
-/** Two work-light masts that strike up as the sun goes. */
+/** A work-light mast that strikes up as the sun goes. */
 function Floodlights({ progressRef }: { progressRef: ProgressRef }) {
   const masts = useMemo(
     () =>
       [
+        // One mast behind the tower's right side. A second one in front of it sat at the right
+        // edge of the screen, under the level meter, with its light shaft cut by the frame.
         { x: SLAB_X / 2 + 5, z: -SLAB_Z / 2 - 5.5, ry: Math.PI + 0.5 },
-        { x: SLAB_X / 2 + 7.5, z: SLAB_Z / 2 + 3.5, ry: Math.PI - 0.5 },
       ] as const,
     [],
   );
@@ -1093,9 +1099,14 @@ function Floodlights({ progressRef }: { progressRef: ProgressRef }) {
         vertexShader: [
           "varying vec2 vUv;",
           "varying vec3 vPos;",
+          "varying vec3 vNormalV;",
+          "varying vec3 vViewPos;",
           "void main() {",
           "  vUv = uv; vPos = position;",
-          "  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);",
+          "  vec4 mv = modelViewMatrix * vec4(position, 1.0);",
+          "  vViewPos = mv.xyz;",
+          "  vNormalV = normalize(normalMatrix * normal);",
+          "  gl_Position = projectionMatrix * mv;",
           "}",
         ].join("\n"),
         fragmentShader: [
@@ -1104,12 +1115,17 @@ function Floodlights({ progressRef }: { progressRef: ProgressRef }) {
           "uniform float uTime;",
           "varying vec2 vUv;",
           "varying vec3 vPos;",
+          "varying vec3 vNormalV;",
+          "varying vec3 vViewPos;",
           "void main() {",
           // Bases are clamped: at the cone's seam rounding can push them a hair below 0,
           // pow() of a negative is NaN on ANGLE-D3D11, and the bloom then smears that
           // single NaN pixel over the whole frame -> a fully black flash.
           "  float gradient = pow(clamp(vUv.y, 0.0, 1.0), 1.6);",
-          "  float edge = pow(max(1.0 - abs(vUv.x * 2.0 - 1.0), 0.0), 1.5);",
+          // Fade towards the cone's silhouette (view-facing), so the shaft has soft edges
+          // instead of reading as a solid wedge.
+          "  float facing = abs(dot(normalize(vNormalV), normalize(-vViewPos)));",
+          "  float edge = pow(clamp(facing, 0.0, 1.0), 2.2);",
           "  float flicker = 0.92 + 0.08 * sin(uTime * 2.6 + vPos.y * 1.7);",
           "  gl_FragColor = vec4(uColor, gradient * edge * uOpacity * flicker);",
           "}",
@@ -1134,7 +1150,7 @@ function Floodlights({ progressRef }: { progressRef: ProgressRef }) {
     const on = range(duskValue(progressRef.current.value), 0.12, 0.6);
     const h = 0.04 + 1.05 * on;
     head.color.setRGB(h, h * 0.82, h * 0.58);
-    coneMaterial.uniforms["uOpacity"]!.value = 0.2 * on;
+    coneMaterial.uniforms["uOpacity"]!.value = 0.3 * on;
     coneMaterial.uniforms["uTime"]!.value = clock.elapsedTime;
   });
 
@@ -1316,11 +1332,30 @@ const PAIR_AXIS = new THREE.Vector3(
   -Math.sin(ORBIT_FROM + ORBIT_SWEEP / 2),
 );
 
+/**
+ * Act one belongs to the warehouse: the camera opens low and close on it, with the tower rising
+ * behind on the right, then cranes up and pulls back to the two-shot of act two, where the lit
+ * tower and the finished warehouse share the frame.
+ */
+const ACT_ONE = {
+  pivot: new THREE.Vector3(...WAREHOUSE_POS).multiplyScalar(0.8),
+  orbit: -0.7,
+  radius: 48,
+  height: 4,
+  shift: 2,
+  lookY: 6,
+  portrait: { radius: 118, height: 4, shift: 4, lookY: 9 },
+} as const;
+/** Scroll window of the move from act one to act two. */
+const ACT_BLEND: [number, number] = [0.38, 0.8];
+
 function CameraRig({ progressRef, onReady }: { progressRef: ProgressRef; onReady?: (() => void) | undefined }) {
   const { camera, size } = useThree();
   const look = useMemo(() => new THREE.Vector3(0, 3, 0), []);
   const lookTarget = useMemo(() => new THREE.Vector3(), []);
   const posTarget = useMemo(() => new THREE.Vector3(), []);
+  const actPos = useMemo(() => new THREE.Vector3(), []);
+  const actLook = useMemo(() => new THREE.Vector3(), []);
   const pointer = useRef({ x: 0, y: 0 });
   const startedAt = useRef<number | null>(null);
   const readyFired = useRef(false);
@@ -1330,7 +1365,7 @@ function CameraRig({ progressRef, onReady }: { progressRef: ProgressRef; onReady
     const cam = camera as THREE.PerspectiveCamera;
     const portrait = size.width / size.height < 0.9;
 
-    // Frame the tower off-centre: right of the headline on wide screens, above it on tall ones.
+    // Frame the scene off-centre: right of the headline on wide screens, above it on tall ones.
     const key = `${size.width}x${size.height}`;
     if (key !== lastSize.current) {
       lastSize.current = key;
@@ -1343,7 +1378,9 @@ function CameraRig({ progressRef, onReady }: { progressRef: ProgressRef; onReady
       // Widen the full frame by the same factor so the visible slice keeps a 36° view.
       cam.fov = portrait ? 50 : (2 * Math.atan(LAND_DROP * Math.tan((18 * Math.PI) / 180)) * 180) / Math.PI;
       cam.aspect = fullW / fullH;
-      cam.setViewOffset(fullW, fullH, 0, portrait ? size.height * 0.56 : 0, size.width, size.height);
+      // Phones: the scene sits in the top half, a little lower and larger than before so the
+      // warehouse and the tower read clearly above the headline.
+      cam.setViewOffset(fullW, fullH, 0, portrait ? size.height * 0.52 : 0, size.width, size.height);
       cam.updateProjectionMatrix();
     }
 
@@ -1358,20 +1395,29 @@ function CameraRig({ progressRef, onReady }: { progressRef: ProgressRef; onReady
     const built = Math.min(TOP, structureValue(p) * TOP);
     const settle = range(p, 0.78, 1);
     const idle = Math.sin(state.clock.elapsedTime * 0.11) * 0.018;
-    // A short, slow orbit: a wide sweep made the warehouse slide behind the tower.
-    const orbit = ORBIT_FROM + ORBIT_SWEEP * cp + idle + (1 - intro) * -0.12 + pointer.current.x * 0.04;
-    const radius = (29.5 + built * 1.15 + 3.4 * settle + (1 - intro) * 9) * (portrait ? 3.1 : 1.15);
-    const height =
-      0.9 +
-      built * 0.55 +
-      2.4 * settle +
-      pointer.current.y * 0.45 +
-      Math.cos(state.clock.elapsedTime * 0.09) * 0.22;
+    const sway = pointer.current.x * 0.04;
+    const bob = pointer.current.y * 0.45 + Math.cos(state.clock.elapsedTime * 0.09) * 0.22;
 
+    // Act two: a short, slow orbit round the pair.
+    const orbit = ORBIT_FROM + ORBIT_SWEEP * cp + idle + (1 - intro) * -0.12 + sway;
+    const radius = (29.5 + built * 1.15 + 3.4 * settle + (1 - intro) * 9) * (portrait ? 2.75 : 1.15);
+    const height = 0.9 + built * 0.55 + 2.4 * settle + bob;
     posTarget.set(Math.sin(orbit) * radius, height, Math.cos(orbit) * radius);
     // Aim between the tower and the warehouse so both stay in frame.
     const shift = portrait ? -8 : -6;
     lookTarget.set(PAIR_AXIS.x * shift, 1.5 + built * 0.5, PAIR_AXIS.z * shift);
+
+    // Act one: low and close on the warehouse, pushing in a little while its frames go up.
+    const blend = easeInOutCubic(range(p, ACT_BLEND[0], ACT_BLEND[1]));
+    if (blend < 1) {
+      const a = portrait ? ACT_ONE.portrait : ACT_ONE;
+      const o = ACT_ONE.orbit + idle + (1 - intro) * -0.12 + sway;
+      const r = a.radius * (1 - 0.06 * easeInOutCubic(range(p, 0, ACT_BLEND[0]))) + (1 - intro) * 9;
+      actPos.set(Math.sin(o) * r, a.height + bob, Math.cos(o) * r).add(ACT_ONE.pivot);
+      actLook.set(Math.cos(o) * a.shift, a.lookY, -Math.sin(o) * a.shift).add(ACT_ONE.pivot);
+      posTarget.lerpVectors(actPos, posTarget, blend);
+      lookTarget.lerpVectors(actLook, lookTarget, blend);
+    }
 
     const k = 1 - Math.exp(-dt * 3.5);
     camera.position.lerp(posTarget, readyFired.current ? k : 1);
