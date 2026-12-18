@@ -20,9 +20,9 @@ export default function ScrollReveal({ children, className, stagger = false }: S
       if (!container) return;
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-      gsap.from(stagger ? Array.from(container.children) : container, {
-        opacity: 0,
-        y: 24,
+      gsap.fromTo(stagger ? Array.from(container.children) : container, { opacity: 0, y: 24 }, {
+        opacity: 1,
+        y: 0,
         duration: 0.5,
         ease: "power2.out",
         stagger: stagger ? 0.08 : 0,

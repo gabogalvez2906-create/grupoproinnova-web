@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Bloom, EffectComposer, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { Bloom, DepthOfField, EffectComposer, N8AO, Noise, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode, type BloomEffect } from "postprocessing";
 import * as THREE from "three";
 
 import { BUILDING_FLOORS } from "./site";
+import { glassify, mountainShader, realify, setRealismQuality } from "./realism";
 import {
   clamp01,
   easeInOutCubic,
@@ -43,8 +44,8 @@ const TOP = FLOORS * FLOOR_H;
 /** Low sun behind the structure, a few degrees above the horizon. */
 const SUN_DIR = new THREE.Vector3(0.309, 0.1, -0.951).normalize();
 const SUN_AZIMUTH = Math.atan2(SUN_DIR.z, SUN_DIR.x);
-const HAZE = "#d4875f";
-const RIDGE_DAY = new THREE.Color("#b0705a");
+const HAZE = "#b49d8a";
+const RIDGE_DAY = new THREE.Color("#8f6a5c");
 const RIDGE_NIGHT = new THREE.Color("#241d24");
 
 const COLUMNS: { x: number; z: number; delay: number }[] = [];
@@ -221,7 +222,7 @@ function SkyEnvironment() {
     envScene.add(sphere);
     const target = pmrem.fromScene(envScene, 0.02, 0.1, 100);
     scene.environment = target.texture;
-    scene.environmentIntensity = 0.75;
+    scene.environmentIntensity = 0.55;
 
     return () => {
       scene.environment = null;
@@ -266,7 +267,7 @@ function City({ progressRef }: { progressRef: ProgressRef }) {
       const off = Math.abs(Math.atan2(Math.sin(Math.atan2(z, x) - SUN_AZIMUTH), Math.cos(Math.atan2(z, x) - SUN_AZIMUTH)));
       if (off < 0.26) h = Math.min(h, dist * 0.04);
       towers.push(new THREE.Matrix4().compose(new THREE.Vector3(x, h / 2, z), q, new THREE.Vector3(w, h, dp)));
-      tints.push(new THREE.Color().setHSL(0.02 + rand() * 0.05, 0.12, 0.17 + rand() * 0.06));
+      tints.push(new THREE.Color().setHSL(0.05 + rand() * 0.05, 0.08 + rand() * 0.05, 0.19 + rand() * 0.08));
 
       // Lit windows on the face that looks back toward the site.
       if (dist > 160) continue;
@@ -315,6 +316,12 @@ function City({ progressRef }: { progressRef: ProgressRef }) {
 
   useEffect(() => () => bankMaterials.forEach((m) => m.dispose()), [bankMaterials]);
 
+  const cityMaterial = useMemo(
+    () => realify(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.9, metalness: 0.05 }), "city"),
+    [],
+  );
+  useEffect(() => () => cityMaterial.dispose(), [cityMaterial]);
+
   useLayoutEffect(() => {
     const towers = towersRef.current;
     const mountains = mountainsRef.current;
@@ -357,7 +364,7 @@ function City({ progressRef }: { progressRef: ProgressRef }) {
         frustumCulled={false}
       >
         <boxGeometry />
-        <meshStandardMaterial color="#ffffff" roughness={0.95} metalness={0.05} />
+        <primitive object={cityMaterial} attach="material" />
       </instancedMesh>
       {layout.banks.map((bank, b) => (
         <instancedMesh
@@ -376,8 +383,8 @@ function City({ progressRef }: { progressRef: ProgressRef }) {
         args={[undefined, undefined, layout.mountains.length]}
         frustumCulled={false}
       >
-        <cylinderGeometry args={[0.035, 0.5, 1, 40, 1, true]} />
-        <meshBasicMaterial ref={ridgeRef} color="#b0705a" fog={false} />
+        <cylinderGeometry args={[0.035, 0.5, 1, 220, 18, true]} />
+        <meshBasicMaterial ref={ridgeRef} color="#b0705a" fog={false} onBeforeCompile={mountainShader} />
       </instancedMesh>
     </group>
   );
@@ -395,9 +402,9 @@ const PANES_PER_BAY = 3;
  */
 function makeFacadeTextures(bays: number, faceWidth: number, seed: number) {
   const rand = mulberry32(seed);
-  const ppu = 32;
+  const ppu = 64;
   const w = Math.round(faceWidth * ppu);
-  const h = 72;
+  const h = 144;
   const sx = w / faceWidth;
   const paneW = BAY / PANES_PER_BAY;
   const corner = (faceWidth - bays * BAY) / 2;
@@ -413,9 +420,11 @@ function makeFacadeTextures(bays: number, faceWidth: number, seed: number) {
   const o = order.getContext("2d");
   if (!g || !e || !o) return null;
 
+  // Vidrio templado gris-azulado: más claro arriba (refleja cielo), cada paño con su leve tono.
   const grad = g.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, "#3a4656");
-  grad.addColorStop(1, "#1d2530");
+  grad.addColorStop(0, "#56677a");
+  grad.addColorStop(0.55, "#3b4a5a");
+  grad.addColorStop(1, "#2a3542");
   g.fillStyle = grad;
   g.fillRect(0, 0, w, h);
   e.fillStyle = "#000";
@@ -428,10 +437,40 @@ function makeFacadeTextures(bays: number, faceWidth: number, seed: number) {
     const x0 = (corner + c * paneW) * sx;
     const x1 = (corner + (c + 1) * paneW) * sx;
     // Same pane, same height everywhere; only the warmth of the room light varies a little.
+    // Luz de oficina cálida (3000 K) con poca saturación; cada cuarto con su intensidad.
     const warm = 32 + rand() * 8;
-    const light = 52 + rand() * 8;
-    e.fillStyle = `hsl(${warm}, 62%, ${light}%)`;
-    e.fillRect(x0 + 2, 3, x1 - x0 - 4, h - 6);
+    const light = 34 + rand() * 22;
+    const pw = x1 - x0 - 6;
+    const px = x0 + 3;
+    // Interior de la oficina visto a través del vidrio: muro con degradado, franja de luz en el
+    // cielo falso, piso más oscuro, escritorios y sillas a contraluz, persianas a medio bajar.
+    const room = e.createLinearGradient(0, 6, 0, h - 6);
+    room.addColorStop(0, `hsl(${warm}, 38%, ${light + 22}%)`);
+    room.addColorStop(0.2, `hsl(${warm}, 42%, ${light + 6}%)`);
+    room.addColorStop(0.68, `hsl(${warm + 4}, 40%, ${light - 10}%)`);
+    room.addColorStop(1, `hsl(${warm + 6}, 34%, ${Math.max(light - 24, 6)}%)`);
+    e.fillStyle = room;
+    e.fillRect(px, 6, pw, h - 12);
+    e.fillStyle = `hsl(${warm + 10}, 70%, 88%)`;
+    e.fillRect(px + pw * 0.12, 10, pw * 0.76, 3);
+    e.fillStyle = "rgba(20,12,6,0.55)";
+    const desks = 1 + Math.floor(rand() * 2);
+    for (let d = 0; d < desks; d++) {
+      const dx = px + rand() * pw * 0.6;
+      const dw = pw * (0.3 + rand() * 0.25);
+      e.fillRect(dx, h * 0.66, dw, h * 0.05);
+      e.fillRect(dx + 3, h * 0.71, 3, h * 0.2);
+      e.fillRect(dx + dw - 6, h * 0.71, 3, h * 0.2);
+      if (rand() > 0.4) e.fillRect(dx + dw * 0.4, h * 0.52, dw * 0.18, h * 0.14);
+    }
+    if (rand() > 0.55) {
+      const drop = h * (0.18 + rand() * 0.4);
+      e.fillStyle = "rgba(30,20,10,0.35)";
+      for (let y = 8; y < drop; y += 4) e.fillRect(px, y, pw, 2);
+    }
+    // Variación por paño del tinte del vidrio.
+    g.fillStyle = `rgba(${120 + rand() * 40},${140 + rand() * 30},${160 + rand() * 30},${0.04 + rand() * 0.06})`;
+    g.fillRect(px, 0, pw, h);
     const at = Math.round((0.04 + rand() * 0.82) * 255);
     o.fillStyle = `rgb(${at},${at},${at})`;
     o.fillRect(Math.floor(x0), 0, Math.ceil(x1 - x0), h);
@@ -442,21 +481,21 @@ function makeFacadeTextures(bays: number, faceWidth: number, seed: number) {
     ctx.fillStyle = ctx === g ? "#0e0f12" : "#000";
     for (let c = 0; c <= cols; c++) {
       const x = (corner + c * paneW) * sx;
-      const t = c % PANES_PER_BAY === 0 ? 5 : 3;
+      const t = c % PANES_PER_BAY === 0 ? 10 : 6;
       ctx.fillRect(x - t / 2, 0, t, h);
     }
     ctx.fillRect(0, 0, corner * sx, h);
     ctx.fillRect(w - corner * sx, 0, corner * sx, h);
-    ctx.fillRect(0, h * 0.72, w, 3);
-    ctx.fillRect(0, 0, w, 3);
-    ctx.fillRect(0, h - 3, w, 3);
+    ctx.fillRect(0, h * 0.72, w, 5);
+    ctx.fillRect(0, 0, w, 6);
+    ctx.fillRect(0, h - 6, w, 6);
   }
 
   const map = new THREE.CanvasTexture(glass);
   const emissiveMap = new THREE.CanvasTexture(glow);
   const orderMap = new THREE.CanvasTexture(order);
   map.colorSpace = emissiveMap.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = emissiveMap.anisotropy = 4;
+  map.anisotropy = emissiveMap.anisotropy = 8;
   // Raw threshold values: no colour conversion, no blending between windows.
   orderMap.magFilter = orderMap.minFilter = THREE.NearestFilter;
   orderMap.generateMipmaps = false;
@@ -479,9 +518,9 @@ function useSharedAssets() {
     return {
       geo: { column, rebar, shore, slab, facade, unit },
       mat: {
-        concrete: new THREE.MeshStandardMaterial({ color: "#b3aca2", roughness: 0.92 }),
-        slab: new THREE.MeshStandardMaterial({ color: "#bdb6ab", roughness: 0.9 }),
-        steel: new THREE.MeshStandardMaterial({ color: "#3d352f", roughness: 0.5, metalness: 0.7 }),
+        concrete: realify(new THREE.MeshStandardMaterial({ color: "#aaa8a2", roughness: 0.92 }), "concrete"),
+        slab: realify(new THREE.MeshStandardMaterial({ color: "#b2ada4", roughness: 0.9 }), "slab"),
+        steel: realify(new THREE.MeshStandardMaterial({ color: "#4a3d33", roughness: 0.5, metalness: 0.7 }), "metal"),
         rail: new THREE.MeshStandardMaterial({ color: "#c9a373", roughness: 0.5, metalness: 0.3 }),
       },
     };
@@ -518,7 +557,7 @@ function Level({ index, progressRef, assets }: { index: number; progressRef: Pro
   const facadeRef = useRef<THREE.Mesh>(null);
   const lastColumnPhase = useRef(-1);
 
-  const slabMaterial = useMemo(() => assets.mat.slab.clone(), [assets]);
+  const slabMaterial = useMemo(() => realify(assets.mat.slab.clone(), "slab"), [assets]);
 
   const facadeMaterials = useMemo(() => {
     const front = makeFacadeTextures(COLS_X - 1, FACADE_X, 101 + index * 17);
@@ -530,9 +569,9 @@ function Level({ index, progressRef, assets }: { index: number; progressRef: Pro
         emissive: new THREE.Color("#ffffff"),
         emissiveMap: tex?.emissiveMap ?? null,
         emissiveIntensity: 0,
-        metalness: 0.6,
-        roughness: 0.16,
-        envMapIntensity: 1.4,
+        metalness: 0.5,
+        roughness: 0.06,
+        envMapIntensity: 2.4,
       });
       // Every window carries its own switch-on threshold in `uOrder`, so a floor
       // lights room by room (with a little mains flicker) instead of all at once.
@@ -566,7 +605,7 @@ function Level({ index, progressRef, assets }: { index: number; progressRef: Pro
           );
       };
       m.customProgramCacheKey = () => "proinnova-facade-lit";
-      return m;
+      return glassify(m);
     };
     const cap = new THREE.MeshStandardMaterial({ color: "#2a2724", roughness: 0.9 });
     const sideMat = make(side);
@@ -1060,38 +1099,44 @@ function Crane({ progressRef }: { progressRef: ProgressRef }) {
 /* ---------------------------------------------------------------- site */
 
 function Site() {
+  const mats = useMemo(
+    () => ({
+      soil: realify(new THREE.MeshStandardMaterial({ color: "#5b4a3d", roughness: 1 }), "soil"),
+      gravel: realify(new THREE.MeshStandardMaterial({ color: "#7d766d", roughness: 0.95 }), "gravel"),
+      footing: realify(new THREE.MeshStandardMaterial({ color: "#b2ada4", roughness: 0.9 }), "slab"),
+      container: realify(new THREE.MeshStandardMaterial({ color: "#8a6a34", roughness: 0.6, metalness: 0.3 }), "metal"),
+      office: realify(new THREE.MeshStandardMaterial({ color: "#d9d2c4", roughness: 0.6, metalness: 0.2 }), "metal"),
+      stack: realify(new THREE.MeshStandardMaterial({ color: "#9a938a", roughness: 0.9 }), "concrete"),
+    }),
+    [],
+  );
+  useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow material={mats.soil}>
         <circleGeometry args={[1200, 48]} />
-        <meshStandardMaterial color="#3a2f2a" roughness={1} />
       </mesh>
-      <mesh position={[0, 0.01, 0]} receiveShadow>
+      <mesh position={[0, 0.01, 0]} receiveShadow material={mats.gravel}>
         <boxGeometry args={[SLAB_X + 5, 0.04, SLAB_Z + 5]} />
-        <meshStandardMaterial color="#6a6158" roughness={0.95} />
       </mesh>
       {/* Foundation slab: the ground floor's glass sits on it, so every floor has the same band. */}
-      <mesh position={[0, SLAB_T / 2, 0]} castShadow receiveShadow>
+      <mesh position={[0, SLAB_T / 2, 0]} castShadow receiveShadow material={mats.footing}>
         <boxGeometry args={[SLAB_X, SLAB_T, SLAB_Z]} />
-        <meshStandardMaterial color="#bdb6ab" roughness={0.9} />
       </mesh>
       {/* site office containers */}
-      <mesh position={[PLAN_X / 2 + 7, 0.65, -PLAN_Z / 2 - 5.5]} rotation={[0, 0.35, 0]} castShadow receiveShadow>
+      <mesh position={[PLAN_X / 2 + 7, 0.65, -PLAN_Z / 2 - 5.5]} rotation={[0, 0.35, 0]} castShadow receiveShadow material={mats.container}>
         <boxGeometry args={[3, 1.3, 1.3]} />
-        <meshStandardMaterial color="#8a6a34" roughness={0.6} metalness={0.3} />
       </mesh>
-      <mesh position={[PLAN_X / 2 + 7.3, 1.95, -PLAN_Z / 2 - 5.7]} rotation={[0, 0.2, 0]} castShadow>
+      <mesh position={[PLAN_X / 2 + 7.3, 1.95, -PLAN_Z / 2 - 5.7]} rotation={[0, 0.2, 0]} castShadow material={mats.office}>
         <boxGeometry args={[3, 1.3, 1.3]} />
-        <meshStandardMaterial color="#d9d2c4" roughness={0.6} metalness={0.2} />
       </mesh>
       {/* material stacks */}
       {[
         [PLAN_X / 2 + 2.6, 2.2],
         [PLAN_X / 2 + 3.4, 3.4],
       ].map(([x, z], i) => (
-        <mesh key={i} position={[x!, 0.25, z!]} rotation={[0, i * 0.6, 0]} castShadow receiveShadow>
+        <mesh key={i} position={[x!, 0.25, z!]} rotation={[0, i * 0.6, 0]} castShadow receiveShadow material={mats.stack}>
           <boxGeometry args={[1.6, 0.5, 1]} />
-          <meshStandardMaterial color="#9a938a" roughness={0.9} />
         </mesh>
       ))}
     </group>
@@ -1320,8 +1365,9 @@ function Lighting({
         shadow-mapSize={[shadowSize, shadowSize]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.03}
+        shadow-radius={3}
       />
-      <hemisphereLight ref={hemiRef} args={["#9fb1d6", "#3a2a22", 0.55]} />
+      <hemisphereLight ref={hemiRef} args={["#a9b9d8", "#4a3e34", 0.55]} />
       <directionalLight ref={fillRef} position={[-40, 25, 45]} color="#8ea6d4" intensity={0.45} />
     </>
   );
@@ -1401,7 +1447,7 @@ function CameraRig({ progressRef, onReady }: { progressRef: ProgressRef; onReady
 
     // Phones see the scene from further away, so the same haze would wash it out.
     const fog = state.scene.fog;
-    if (fog instanceof THREE.FogExp2) fog.density = portrait ? 0.0034 : 0.0058;
+    if (fog instanceof THREE.FogExp2) fog.density = portrait ? 0.0026 : 0.0046;
 
     const k = 1 - Math.exp(-dt * 3.5);
     camera.position.lerp(posTarget, readyFired.current ? k : 1);
@@ -1486,7 +1532,10 @@ export default function BuildingScene({
   const coarse = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
   const bloomRef = useRef<BloomEffect>(null);
   const tier = useMemo(detectGpuTier, []);
-  const light = coarse || tier === "low";
+  // ?calidad=alta fuerza el modo completo (para revisar capturas en navegadores sin GPU).
+  const forceHigh = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("calidad") === "alta";
+  const light = !forceHigh && (coarse || tier === "low");
+  setRealismQuality(light);
 
   return (
     <Canvas
@@ -1498,7 +1547,7 @@ export default function BuildingScene({
       style={{ width: "100%", height: "100%" }}
     >
       <color attach="background" args={["#2a1d1b"]} />
-      <fogExp2 attach="fog" args={[HAZE, 0.0058]} />
+      <fogExp2 attach="fog" args={[HAZE, 0.0046]} />
 
       <SkyEnvironment />
       <Sky progressRef={progressRef} />
@@ -1518,6 +1567,9 @@ export default function BuildingScene({
       {/* multisampling stays 0: MSAA + the bloom mipmap blur render black on
           Intel/ANGLE-D3D11. SMAA below does the anti-aliasing instead. */}
       <EffectComposer multisampling={0}>
+        {/* Oclusión ambiental: sombra de contacto en juntas, bajo losas y entre columnas.
+            Solo con GPU dedicada (o ?calidad=alta). */}
+        {!light && <N8AO aoRadius={1.6} distanceFalloff={0.8} intensity={2.4} quality="medium" halfRes color="#1a1210" />}
         <Bloom
           ref={bloomRef}
           mipmapBlur
@@ -1526,7 +1578,9 @@ export default function BuildingScene({
           luminanceSmoothing={0.25}
           radius={0.78}
         />
-        <Vignette offset={0.28} darkness={0.6} />
+        {!light && <DepthOfField target={[0, TOP * 0.45, 0]} worldFocusRange={16} bokehScale={1.6} />}
+        <Vignette offset={0.28} darkness={0.55} />
+        <Noise opacity={0.028} />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         {!light && <SMAA />}
       </EffectComposer>
