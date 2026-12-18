@@ -5,6 +5,8 @@ import { ToneMappingMode, type BloomEffect } from "postprocessing";
 import * as THREE from "three";
 
 import { BUILDING_FLOORS } from "./site";
+import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
+import sunsetHdr from "../../assets/hdri/venice_sunset_1k.hdr?url";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { glassify, mountainShader, realify, setRealismQuality } from "./realism";
 import {
@@ -226,7 +228,26 @@ function SkyEnvironment() {
     scene.environment = target.texture;
     scene.environmentIntensity = 0.55;
 
+    // Luz y reflejos de un cielo real fotografiado (HDRI de Poly Haven, CC0): el vidrio y el
+    // aluminio reflejan nubes y edificios de verdad, y el concreto recibe luz de cielo real.
+    let real: THREE.Texture | null = null;
+    let cancelled = false;
+    new HDRLoader().load(sunsetHdr, (hdr) => {
+      if (cancelled) {
+        hdr.dispose();
+        return;
+      }
+      hdr.mapping = THREE.EquirectangularReflectionMapping;
+      real = pmrem.fromEquirectangular(hdr).texture;
+      hdr.dispose();
+      scene.environment = real;
+      scene.environmentIntensity = 0.42;
+      scene.environmentRotation.set(0, -SUN_AZIMUTH + Math.PI * 0.5, 0);
+    });
+
     return () => {
+      cancelled = true;
+      real?.dispose();
       scene.environment = null;
       target.dispose();
       pmrem.dispose();
@@ -1403,6 +1424,8 @@ function Lighting({
     // The warm haze has to cool down too, or the night reads orange.
     const fog = scene.fog as THREE.FogExp2 | null;
     if (fog) fog.color.copy(fogDay).lerp(fogNight, dusk);
+    // De noche el cielo deja de iluminar: el reflejo del HDRI baja con el atardecer.
+    scene.environmentIntensity = 0.42 * (1 - 0.6 * dusk);
   });
 
   return (

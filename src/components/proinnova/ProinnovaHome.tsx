@@ -11,6 +11,7 @@ import ContactBand from "./ContactBand";
 import { HOME_FAQS } from "./services";
 
 import ingenierosPlanos from "../../assets/obra/ingenieros-revisando-planos.webp";
+import gruaColado from "../../assets/obra/grua-colado-atardecer.webp";
 
 const pillars = [
   { n: "01", title: "Calidad", desc: "Materiales certificados y mano de obra calificada." },
@@ -30,7 +31,7 @@ export default function ProinnovaHome() {
 
       <Marquee items={["Innovación", "Calidad", "Confianza", "Excelencia", "Obra civil", "Acabados"]} />
 
-      <ReachStats />
+      <ReachStats photo={gruaColado} photoAlt="Colado de losa con bomba de concreto al atardecer, obra de Proinnova" />
 
       {/* 1 · Quiénes somos */}
       <section className="about" id="quienes-somos">
@@ -73,14 +74,13 @@ export default function ProinnovaHome() {
       </section>
 
       {/* 2 · Valores */}
-      <section className="values" id="valores">
+      <section className="values values--rows" id="valores">
         <div className="values__inner">
           <span className="eyebrow eyebrow--light">Valores</span>
           <h2 data-split>Lo que nos define</h2>
-          <ScrollReveal stagger className="pillars">
+          <ScrollReveal stagger className="values__list">
             {pillars.map((p) => (
-              <div className="pillar" key={p.n} data-spot>
-                <span className="pillar__num">{p.n}</span>
+              <div className="values__row" key={p.n}>
                 <h3>{p.title}</h3>
                 <p>{p.desc}</p>
               </div>

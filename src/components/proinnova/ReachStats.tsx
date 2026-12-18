@@ -26,6 +26,9 @@ const stats = [
 interface ReachStatsProps {
   eyebrow?: string;
   title?: string;
+  /** Foto real de obra a sangre detrás de las cifras (solo portada). */
+  photo?: string;
+  photoAlt?: string;
 }
 
 /**
@@ -36,9 +39,12 @@ interface ReachStatsProps {
 export default function ReachStats({
   eyebrow = "Trayectoria y alcance",
   title = "Más alcance. El mismo estándar en cada obra.",
+  photo,
+  photoAlt = "",
 }: ReachStatsProps) {
   return (
-    <section className="stats" aria-labelledby="stats-title">
+    <section className={`stats${photo ? " stats--photo" : ""}`} aria-labelledby="stats-title">
+      {photo && <img className="stats__bg" src={photo} alt={photoAlt} loading="lazy" data-parallax />}
       <div className="stats__intro">
         <span className="eyebrow">{eyebrow}</span>
         <h2 id="stats-title" data-split>

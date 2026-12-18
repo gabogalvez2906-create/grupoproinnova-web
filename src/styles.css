@@ -3169,3 +3169,115 @@ html.menu-open {
     text-indent: 0.16em;
   }
 }
+
+/* ================= Rediseño portada (borrador 2026-12-18) =================
+   Fuera de capas a propósito: gana sobre los estilos base de cada sección. */
+
+/* Cifras sobre foto real de obra, a sangre */
+.stats.stats--photo {
+  position: relative;
+  max-width: none;
+  margin: 0;
+  overflow: hidden;
+  isolation: isolate;
+  padding: clamp(110px, 14vw, 180px) var(--pi-edge) clamp(90px, 11vw, 150px);
+  color: var(--pi-on-dark, #f3efe7);
+  background: #2c2a27;
+}
+.stats--photo .stats__bg {
+  position: absolute;
+  inset: -8% 0;
+  z-index: -2;
+  width: 100%;
+  height: 116%;
+  object-fit: cover;
+  filter: saturate(0.85) contrast(1.05);
+}
+.stats--photo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgb(26 24 22 / 0.78) 0%, rgb(26 24 22 / 0.45) 45%, rgb(26 24 22 / 0.88) 100%),
+    linear-gradient(90deg, rgb(26 24 22 / 0.7) 0%, rgb(26 24 22 / 0) 60%);
+}
+.stats--photo .stats__intro,
+.stats--photo .stats__grid {
+  max-width: var(--pi-container);
+  margin-left: auto;
+  margin-right: auto;
+}
+.stats--photo .stats__intro h2,
+.stats--photo .stats__num,
+.stats--photo .stats__item--featured .stats__note {
+  color: #f6f2ea;
+}
+.stats--photo .stats__intro .eyebrow,
+.stats--photo .stats__label,
+.stats--photo .stats__plus {
+  color: var(--pi-tan-light, #cdbb98);
+}
+.stats--photo .stats__note {
+  color: rgb(246 242 234 / 0.78);
+}
+.stats--photo .stats__rule {
+  background: rgb(246 242 234 / 0.22);
+}
+
+/* Valores en filas a dos columnas (no son una secuencia: sin números) */
+.values--rows .values__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(32px, 6vw, 96px);
+  margin-top: clamp(44px, 5vw, 72px);
+}
+.values--rows .values__row {
+  display: grid;
+  grid-template-columns: minmax(10ch, 0.85fr) 1.3fr;
+  gap: 6px 28px;
+  align-items: baseline;
+  padding: 28px 0;
+  border-top: 1px solid rgb(246 242 234 / 0.16);
+}
+.values--rows .values__row h3 {
+  margin: 0;
+  font-family: var(--pi-font-display);
+  font-size: clamp(1.9rem, 2.6vw, 2.6rem);
+  line-height: 1;
+  color: #f6f2ea;
+}
+.values--rows .values__row p {
+  margin: 0;
+  color: rgb(246 242 234 / 0.72);
+  max-width: 38ch;
+}
+@media (max-width: 900px) {
+  .values--rows .values__list {
+    grid-template-columns: 1fr;
+  }
+  .values--rows .values__row {
+    grid-template-columns: 1fr;
+    padding: 20px 0;
+  }
+}
+@media (min-width: 901px) {
+  .faq__head {
+    position: sticky;
+    top: 120px;
+  }
+}
+
+/* Tarjetas de especialidad en celular: en dos columnas el título se montaba sobre el texto. */
+@media (max-width: 600px) {
+  .especialidad-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .especialidad-card {
+    aspect-ratio: 16 / 11;
+  }
+  .especialidad-card__content h3 {
+    font-size: 1.5rem;
+  }
+}
