@@ -54,8 +54,8 @@ interface SurfaceParams {
 }
 
 const PARAMS: Record<Surface, SurfaceParams> = {
-  concrete: { mottle: 0.16, bump: 0.0035, pore: 7, roughMin: 0.78, roughMax: 0.98 },
-  slab: { mottle: 0.14, bump: 0.003, pore: 6, roughMin: 0.8, roughMax: 0.98 },
+  concrete: { mottle: 0.13, bump: 0.0022, pore: 3.5, roughMin: 0.78, roughMax: 0.98 },
+  slab: { mottle: 0.12, bump: 0.002, pore: 3.5, roughMin: 0.8, roughMax: 0.98 },
   soil: { mottle: 0.38, bump: 0.0, pore: 1.6, roughMin: 0.9, roughMax: 1.0 },
   gravel: { mottle: 0.25, bump: 0.002, pore: 4, roughMin: 0.85, roughMax: 1.0 },
   city: { mottle: 0.25, bump: 0.0, pore: 2, roughMin: 0.6, roughMax: 0.95 },

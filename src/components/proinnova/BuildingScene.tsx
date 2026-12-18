@@ -5,6 +5,7 @@ import { ToneMappingMode, type BloomEffect } from "postprocessing";
 import * as THREE from "three";
 
 import { BUILDING_FLOORS } from "./site";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { glassify, mountainShader, realify, setRealismQuality } from "./realism";
 import {
   clamp01,
@@ -39,6 +40,7 @@ const SLAB_X = PLAN_X + COL_W + OVERHANG * 2;
 const SLAB_Z = PLAN_Z + COL_W + OVERHANG * 2;
 const FACADE_X = PLAN_X + COL_W + 0.06;
 const FACADE_Z = PLAN_Z + COL_W + 0.06;
+
 const TOP = FLOORS * FLOOR_H;
 
 /** Low sun behind the structure, a few degrees above the horizon. */
@@ -394,6 +396,37 @@ function City({ progressRef }: { progressRef: ProgressRef }) {
 
 /** Window panes per structural bay. Every face uses the same pane, aligned to the columns. */
 const PANES_PER_BAY = 3;
+const MULLIONS: THREE.Matrix4[] = (() => {
+  const out: THREE.Matrix4[] = [];
+  const hgt = FLOOR_H - SLAB_T;
+  const q = new THREE.Quaternion();
+  const fin = 0.034;
+  const depth = 0.06;
+  const add = (x: number, y: number, z: number, sx: number, sy: number, sz: number) =>
+    out.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz)));
+  for (const [width, along, other] of [
+    [FACADE_X, "x", FACADE_Z],
+    [FACADE_Z, "z", FACADE_X],
+  ] as const) {
+    const bays = along === "x" ? COLS_X - 1 : COLS_Z - 1;
+    const paneW = BAY / PANES_PER_BAY;
+    const corner = (width - bays * BAY) / 2;
+    for (const side of [-1, 1]) {
+      const n = other / 2 + depth / 2 - 0.005;
+      for (let c = 0; c <= bays * PANES_PER_BAY; c++) {
+        const t = -width / 2 + corner + c * paneW;
+        if (along === "x") add(t, hgt / 2, side * n, fin, hgt, depth);
+        else add(side * n, hgt / 2, t, depth, hgt, fin);
+      }
+      // travesaños arriba y abajo
+      for (const y of [0.02, hgt - 0.02]) {
+        if (along === "x") add(0, y, side * n, width, 0.04, depth);
+        else add(side * n, y, 0, depth, 0.04, width);
+      }
+    }
+  }
+  return out;
+})();
 
 /**
  * Curtain wall for one face of one floor. Panes are drawn in world units (BAY / 3 wide), so the
@@ -504,10 +537,10 @@ function makeFacadeTextures(bays: number, faceWidth: number, seed: number) {
 
 function useSharedAssets() {
   const assets = useMemo(() => {
-    const column = new THREE.BoxGeometry(COL_W, 1, COL_W).translate(0, 0.5, 0);
+    const column = new RoundedBoxGeometry(COL_W, 1, COL_W, 2, 0.018).translate(0, 0.5, 0);
     const rebar = new THREE.CylinderGeometry(0.018, 0.018, 1, 5).translate(0, 0.5, 0);
     const shore = new THREE.CylinderGeometry(0.035, 0.035, 1, 6).translate(0, 0.5, 0);
-    const slab = new THREE.BoxGeometry(SLAB_X, SLAB_T, SLAB_Z);
+    const slab = new RoundedBoxGeometry(SLAB_X, SLAB_T, SLAB_Z, 2, 0.035);
     const facade = new THREE.BoxGeometry(FACADE_X, FLOOR_H - SLAB_T, FACADE_Z).translate(
       0,
       (FLOOR_H - SLAB_T) / 2,
@@ -518,8 +551,8 @@ function useSharedAssets() {
     return {
       geo: { column, rebar, shore, slab, facade, unit },
       mat: {
-        concrete: realify(new THREE.MeshStandardMaterial({ color: "#aaa8a2", roughness: 0.92 }), "concrete"),
-        slab: realify(new THREE.MeshStandardMaterial({ color: "#b2ada4", roughness: 0.9 }), "slab"),
+        concrete: realify(new THREE.MeshStandardMaterial({ color: "#b3aea4", roughness: 0.92 }), "concrete"),
+        slab: realify(new THREE.MeshStandardMaterial({ color: "#b8b2a7", roughness: 0.9 }), "slab"),
         steel: realify(new THREE.MeshStandardMaterial({ color: "#4a3d33", roughness: 0.5, metalness: 0.7 }), "metal"),
         rail: new THREE.MeshStandardMaterial({ color: "#c9a373", roughness: 0.5, metalness: 0.3 }),
       },
@@ -559,6 +592,11 @@ function Level({ index, progressRef, assets }: { index: number; progressRef: Pro
 
   const slabMaterial = useMemo(() => realify(assets.mat.slab.clone(), "slab"), [assets]);
 
+  const mullionMaterial = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: "#2f3032", metalness: 0.85, roughness: 0.32, envMapIntensity: 1.4 }),
+    [],
+  );
+  useEffect(() => () => mullionMaterial.dispose(), [mullionMaterial]);
   const facadeMaterials = useMemo(() => {
     const front = makeFacadeTextures(COLS_X - 1, FACADE_X, 101 + index * 17);
     const side = makeFacadeTextures(COLS_Z - 1, FACADE_Z, 303 + index * 23);
@@ -794,7 +832,21 @@ function Level({ index, progressRef, assets }: { index: number; progressRef: Pro
         material={facadeMaterials}
         position={[0, baseY + SLAB_T, 0]}
         castShadow
-      />
+      >
+        {/* Perfiles de aluminio reales sobre el vidrio: dan relieve, sombra y brillo en los bordes. */}
+        <instancedMesh
+          args={[geo.unit, mullionMaterial, MULLIONS.length]}
+          ref={(m) => {
+            if (!m || m.userData["placed"]) return;
+            MULLIONS.forEach((mx, i) => m.setMatrixAt(i, mx));
+            m.instanceMatrix.needsUpdate = true;
+            m.userData["placed"] = true;
+          }}
+          frustumCulled={false}
+          castShadow
+          receiveShadow
+        />
+      </mesh>
     </group>
   );
 }
@@ -1103,7 +1155,7 @@ function Site() {
     () => ({
       soil: realify(new THREE.MeshStandardMaterial({ color: "#5b4a3d", roughness: 1 }), "soil"),
       gravel: realify(new THREE.MeshStandardMaterial({ color: "#7d766d", roughness: 0.95 }), "gravel"),
-      footing: realify(new THREE.MeshStandardMaterial({ color: "#b2ada4", roughness: 0.9 }), "slab"),
+      footing: realify(new THREE.MeshStandardMaterial({ color: "#b8b2a7", roughness: 0.9 }), "slab"),
       container: realify(new THREE.MeshStandardMaterial({ color: "#8a6a34", roughness: 0.6, metalness: 0.3 }), "metal"),
       office: realify(new THREE.MeshStandardMaterial({ color: "#d9d2c4", roughness: 0.6, metalness: 0.2 }), "metal"),
       stack: realify(new THREE.MeshStandardMaterial({ color: "#9a938a", roughness: 0.9 }), "concrete"),
@@ -1367,7 +1419,7 @@ function Lighting({
         shadow-normalBias={0.03}
         shadow-radius={3}
       />
-      <hemisphereLight ref={hemiRef} args={["#a9b9d8", "#4a3e34", 0.55]} />
+      <hemisphereLight ref={hemiRef} args={["#b9bfcc", "#4a3e34", 0.55]} />
       <directionalLight ref={fillRef} position={[-40, 25, 45]} color="#8ea6d4" intensity={0.45} />
     </>
   );
@@ -1533,15 +1585,22 @@ export default function BuildingScene({
   const bloomRef = useRef<BloomEffect>(null);
   const tier = useMemo(detectGpuTier, []);
   // ?calidad=alta fuerza el modo completo (para revisar capturas en navegadores sin GPU).
-  const forceHigh = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("calidad") === "alta";
-  const light = !forceHigh && (coarse || tier === "low");
+  const calidad = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("calidad") : null;
+  // ?calidad=celular: como un iPhone (GPU buena, pantalla táctil), para revisar sin GPU.
+  const forceHigh = calidad === "alta" || calidad === "celular";
+  // light: GPU integrada o desconocida (menos detalle). Los teléfonos con GPU buena
+  // (iPhone) ya no se tratan como "light": ven sombras, oclusión y textura completa.
+  const light = !forceHigh && tier === "low";
+  const phone = coarse && calidad !== "alta";
+  const ao = !light;
+  const shadowsOn = true;
   setRealismQuality(light);
 
   return (
     <Canvas
       frameloop={active ? "always" : "never"}
-      dpr={[1, light ? 1.1 : 1.75]}
-      shadows={!coarse}
+      dpr={[1, light ? 1.1 : phone ? 1.5 : 1.75]}
+      shadows={shadowsOn}
       camera={{ fov: 36, near: 0.5, far: 2000, position: [-18, 2, 26] }}
       gl={{ antialias: false, powerPreference: "high-performance" }}
       style={{ width: "100%", height: "100%" }}
@@ -1551,7 +1610,7 @@ export default function BuildingScene({
 
       <SkyEnvironment />
       <Sky progressRef={progressRef} />
-      <Lighting progressRef={progressRef} shadows={!coarse} shadowSize={light ? 1024 : 2048} />
+      <Lighting progressRef={progressRef} shadows={shadowsOn} shadowSize={light || phone ? 1024 : 2048} />
       <CameraRig progressRef={progressRef} onReady={onReady} />
 
       <City progressRef={progressRef} />
@@ -1569,7 +1628,7 @@ export default function BuildingScene({
       <EffectComposer multisampling={0}>
         {/* Oclusión ambiental: sombra de contacto en juntas, bajo losas y entre columnas.
             Solo con GPU dedicada (o ?calidad=alta). */}
-        {!light && <N8AO aoRadius={1.6} distanceFalloff={0.8} intensity={2.4} quality="medium" halfRes color="#1a1210" />}
+        {ao && <N8AO aoRadius={1.6} distanceFalloff={0.8} intensity={2.4} quality={phone ? "performance" : "medium"} halfRes color="#1a1210" />}
         <Bloom
           ref={bloomRef}
           mipmapBlur
@@ -1578,11 +1637,11 @@ export default function BuildingScene({
           luminanceSmoothing={0.25}
           radius={0.78}
         />
-        {!light && <DepthOfField target={[0, TOP * 0.45, 0]} worldFocusRange={16} bokehScale={1.6} />}
+        {!light && !phone && <DepthOfField target={[0, TOP * 0.45, 0]} worldFocusRange={16} bokehScale={1.6} />}
         <Vignette offset={0.28} darkness={0.55} />
         <Noise opacity={0.028} />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-        {!light && <SMAA />}
+        <SMAA />
       </EffectComposer>
     </Canvas>
   );
