@@ -5,8 +5,8 @@ import { ToneMappingMode, type BloomEffect } from "postprocessing";
 import * as THREE from "three";
 
 import { BUILDING_FLOORS } from "./site";
-import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
-import sunsetHdr from "../../assets/hdri/venice_sunset_1k.hdr?url";
+// Cielo real (HDRI CC0 de Poly Haven) guardado como PNG RGBE: mitad izquierda color, mitad derecha exponente.
+import sunsetRgbe from "../../assets/hdri/venice_sunset_1k-rgbe.png";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { glassify, mountainShader, realify, setRealismQuality } from "./realism";
 import {
@@ -213,6 +213,41 @@ function Sky({ progressRef }: { progressRef: ProgressRef }) {
   );
 }
 
+/** Decodifica el PNG RGBE (color | exponente lado a lado) a una textura HDR flotante. */
+async function loadRgbePng(url: string): Promise<THREE.DataTexture> {
+  const blob = await (await fetch(url)).blob();
+  const bmp = await createImageBitmap(blob, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+  const w = bmp.width / 2;
+  const h = bmp.height;
+  const canvas = document.createElement("canvas");
+  canvas.width = bmp.width;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) throw new Error("no 2d");
+  ctx.drawImage(bmp, 0, 0);
+  bmp.close();
+  const px = ctx.getImageData(0, 0, canvas.width, h).data;
+  const data = new Float32Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const a = (y * w * 2 + x) * 4;
+      const e = px[(y * w * 2 + x + w) * 4]!;
+      const f = e > 0 ? Math.pow(2, e - 136) : 0;
+      const o = ((h - 1 - y) * w + x) * 4;
+      data[o] = px[a]! * f;
+      data[o + 1] = px[a + 1]! * f;
+      data[o + 2] = px[a + 2]! * f;
+      data[o + 3] = 1;
+    }
+  }
+  const tex = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.FloatType);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.LinearSRGBColorSpace;
+  tex.minFilter = tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 /** Captures the sunset sky once as an environment map, so glass and steel reflect it. */
 function SkyEnvironment() {
   const { gl, scene } = useThree();
@@ -232,18 +267,21 @@ function SkyEnvironment() {
     // aluminio reflejan nubes y edificios de verdad, y el concreto recibe luz de cielo real.
     let real: THREE.Texture | null = null;
     let cancelled = false;
-    new HDRLoader().load(sunsetHdr, (hdr) => {
-      if (cancelled) {
+    loadRgbePng(sunsetRgbe)
+      .then((hdr) => {
+        if (cancelled) {
+          hdr.dispose();
+          return;
+        }
+        real = pmrem.fromEquirectangular(hdr).texture;
         hdr.dispose();
-        return;
-      }
-      hdr.mapping = THREE.EquirectangularReflectionMapping;
-      real = pmrem.fromEquirectangular(hdr).texture;
-      hdr.dispose();
-      scene.environment = real;
-      scene.environmentIntensity = 0.42;
-      scene.environmentRotation.set(0, -SUN_AZIMUTH + Math.PI * 0.5, 0);
-    });
+        scene.environment = real;
+        scene.environmentIntensity = 0.42;
+        scene.environmentRotation.set(0, -SUN_AZIMUTH + Math.PI * 0.5, 0);
+      })
+      .catch(() => {
+        /* sin cielo real se queda el cielo generado */
+      });
 
     return () => {
       cancelled = true;
