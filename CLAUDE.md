@@ -55,6 +55,11 @@ Browser de la app no compone WebGL (`document.hidden`), no sirve para esto.
 - `BuildingScene.tsx`: cielo por shader, ciudad, volcanes, grúa, losas que baja la grúa, fachada de
   vidrio. Cada ventana tiene su propio umbral de encendido horneado en una textura (`uOrder`) que el
   shader compara contra `uLit` → los pisos se encienden cuarto por cuarto.
+- Hero hiperrealista (2026-12-19, aprobado por él): materiales en `realism.ts` (concreto, losa, suelo, ciudad, metal, vidrio),
+  perfiles de aluminio 3D (`MULLIONS`), bordes biselados y cielo real HDRI (Poly Haven CC0) guardado como PNG RGBE en
+  `src/assets/hdri/`. La escena espera al cielo hasta 4 s para no cambiar de luz al aparecer. `?calidad=alta` (compu)
+  y `?calidad=celular` (iPhone) fuerzan calidad para revisar capturas sin GPU. Él quiere "hiperrealista" = el mismo
+  edificio y animación con materiales y luz reales, nunca video ni fotos en el hero.
 - **No vuelvas a poner `multisampling` > 0 en el EffectComposer.** El anti-aliasing es `<SMAA />`.
 - **Parpadeo negro (2026-09-24):** un solo píxel NaN se vuelve un cuadro entero negro porque el bloom lo
   esparce. En ANGLE-D3D11 `pow()` de base negativa da NaN: en todo shader propio usa
