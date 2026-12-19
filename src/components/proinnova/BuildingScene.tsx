@@ -213,6 +213,9 @@ function Sky({ progressRef }: { progressRef: ProgressRef }) {
   );
 }
 
+/** El cielo real se aplica antes de que la escena aparezca, para que no haya un cambio de luz
+ *  visible al cargar. Si tarda más de 4 s, la escena aparece con el cielo generado y ya no se cambia. */
+const envState = { settled: false, started: typeof performance !== "undefined" ? performance.now() : 0 };
 /** Decodifica el PNG RGBE (color | exponente lado a lado) a una textura HDR flotante. */
 async function loadRgbePng(url: string): Promise<THREE.DataTexture> {
   const blob = await (await fetch(url)).blob();
@@ -248,6 +251,11 @@ async function loadRgbePng(url: string): Promise<THREE.DataTexture> {
   return tex;
 }
 
+// La descarga del cielo empieza en cuanto llega este archivo, antes de montar la escena.
+let earlySky: Promise<THREE.DataTexture> | null =
+  typeof window !== "undefined" ? loadRgbePng(sunsetRgbe) : null;
+earlySky?.catch(() => undefined);
+
 /** Captures the sunset sky once as an environment map, so glass and steel reflect it. */
 function SkyEnvironment() {
   const { gl, scene } = useThree();
@@ -267,20 +275,27 @@ function SkyEnvironment() {
     // aluminio reflejan nubes y edificios de verdad, y el concreto recibe luz de cielo real.
     let real: THREE.Texture | null = null;
     let cancelled = false;
-    loadRgbePng(sunsetRgbe)
+    envState.settled = false;
+    envState.started = performance.now();
+    const skyPromise = earlySky ?? loadRgbePng(sunsetRgbe);
+    earlySky = null; // solo se usa una vez; si la escena se vuelve a montar, se descarga de nuevo
+    skyPromise
       .then((hdr) => {
-        if (cancelled) {
+        // Si la escena ya apareció con el cielo generado, no se cambia: evita un salto de luz.
+        if (cancelled || performance.now() - envState.started > 4000) {
           hdr.dispose();
+          envState.settled = true;
           return;
         }
         real = pmrem.fromEquirectangular(hdr).texture;
         hdr.dispose();
         scene.environment = real;
-        scene.environmentIntensity = 0.42;
         scene.environmentRotation.set(0, -SUN_AZIMUTH + Math.PI * 0.5, 0);
+        envState.settled = true;
       })
       .catch(() => {
         /* sin cielo real se queda el cielo generado */
+        envState.settled = true;
       });
 
     return () => {
@@ -1567,7 +1582,7 @@ function CameraRig({ progressRef, onReady }: { progressRef: ProgressRef; onReady
     look.lerp(lookTarget, readyFired.current ? k : 1);
     camera.lookAt(look);
 
-    if (!readyFired.current) {
+    if (!readyFired.current && (envState.settled || performance.now() - envState.started > 4000)) {
       readyFired.current = true;
       onReady?.();
     }

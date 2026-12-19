@@ -42,11 +42,42 @@ export default function SmoothScroll() {
       const target = document.querySelector<HTMLElement>(id);
       if (!target) return;
       e.preventDefault();
-      lenis.scrollTo(target, { offset: -70 });
+      // El hero está anclado (fijo) mientras se recorre: medirlo daría 0 y no subiría.
+      if (id === "#inicio") lenis.scrollTo(0);
+      else lenis.scrollTo(target, { offset: -70 });
     };
     document.addEventListener("click", onAnchorClick);
 
+    // Al llegar desde otra página con /#seccion, el navegador salta antes de que exista el
+    // espacio del hero anclado y la sección queda más abajo. Se vuelve a ubicar al terminar.
+    const t0 = performance.now();
+    let userScrolled = false;
+    const markUser = () => {
+      userScrolled = true;
+    };
+    window.addEventListener("wheel", markUser, { passive: true, once: true });
+    window.addEventListener("touchstart", markUser, { passive: true, once: true });
+    const goToHash = () => {
+      // Solo en los primeros segundos y mientras la persona no haya movido la página.
+      if (userScrolled || performance.now() - t0 > 6000) return;
+      if (!location.hash || location.hash === "#inicio") return;
+      let target: HTMLElement | null = null;
+      try {
+        target = document.querySelector<HTMLElement>(decodeURIComponent(location.hash));
+      } catch {
+        return;
+      }
+      if (target) lenis.scrollTo(target, { offset: -70, immediate: true, force: true });
+    };
+    const onRefresh = () => requestAnimationFrame(goToHash);
+    ScrollTrigger.addEventListener("refresh", onRefresh);
+    const hashTimer = window.setTimeout(goToHash, 1500);
+
     return () => {
+      ScrollTrigger.removeEventListener("refresh", onRefresh);
+      window.removeEventListener("wheel", markUser);
+      window.removeEventListener("touchstart", markUser);
+      window.clearTimeout(hashTimer);
       document.removeEventListener("click", onAnchorClick);
       gsap.ticker.remove(raf);
       lenis.destroy();

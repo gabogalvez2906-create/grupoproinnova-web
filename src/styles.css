@@ -3281,3 +3281,13 @@ html.menu-open {
     font-size: 1.5rem;
   }
 }
+
+/* Si en un scroll muy rápido el hero anclado se adelanta un cuadro, lo que asoma es oscuro, no crema. */
+.pin-spacer:has(> .hero-build) {
+  background: #1b1614;
+}
+
+/* Al saltar a una sección por enlace, el título no queda debajo de la barra fija. */
+section[id] {
+  scroll-margin-top: 80px;
+}

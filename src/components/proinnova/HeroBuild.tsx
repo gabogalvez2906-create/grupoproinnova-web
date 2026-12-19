@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Component, lazy, memo, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -11,6 +11,20 @@ import { TIMELINE, floorsBuiltAt, floorsLitAt, stageAt, type Stage } from "./bui
 // Memoised: the level meter re-renders this component as floors go up, and the whole 3D tree
 // must not be reconciled again each time (that costs a frame mid-scroll).
 const BuildingScene = memo(lazy(() => import("./BuildingScene")));
+
+/**
+ * Si el 3D no carga (red lenta que corta el archivo, WebGL apagado), la página sigue en pie
+ * con el atardecer pintado del fondo en lugar de quedarse en blanco.
+ */
+class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -83,6 +97,8 @@ export default function HeroBuild({ onOverHeroChange }: HeroBuildProps) {
           start: "top top",
           end: "+=380%",
           pin: true,
+          // Adelanta el anclado un cuadro: en un deslizamiento rápido no se ve el hueco claro.
+          anticipatePin: 1,
           scrub: 1,
           onUpdate: (self) => sync(self.progress),
         },
@@ -130,13 +146,15 @@ export default function HeroBuild({ onOverHeroChange }: HeroBuildProps) {
     <section className="hero-build" ref={sectionRef} id="inicio">
       <div className={`hero-build__scene ${sceneReady ? "is-ready" : ""}`} aria-hidden="true">
         {canRender3D && (
-          <Suspense fallback={null}>
-            <BuildingScene
-              progressRef={progressRef}
-              active={inView}
-              onReady={handleReady}
-            />
-          </Suspense>
+          <SceneBoundary>
+            <Suspense fallback={null}>
+              <BuildingScene
+                progressRef={progressRef}
+                active={inView}
+                onReady={handleReady}
+              />
+            </Suspense>
+          </SceneBoundary>
         )}
       </div>
       <div className="hero-build__scrim" />
