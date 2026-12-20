@@ -3291,3 +3291,87 @@ html.menu-open {
 section[id] {
   scroll-margin-top: 80px;
 }
+
+/* Hero copy legibility: the copy can sit over the lit tower (portrait) or the sun
+   glow (landscape, sunset stage), so the small eyebrow rides on a dark glass plate
+   and the headline/sub carry a tight dark halo. Tower, camera and animation untouched. */
+.hero-build__title .hero-build__eyebrow {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 22px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  line-height: 1.55;
+  color: var(--pi-on-dark);
+  background: oklch(0.13 0.01 40 / 0.66);
+  border: 1px solid oklch(0.968 0.006 84.6 / 0.12);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.hero-build__title {
+  text-shadow:
+    0 1px 2px oklch(0.12 0.01 40 / 0.8),
+    0 2px 22px oklch(0.12 0.01 40 / 0.65);
+}
+.hero-build__sub,
+.hero-build__kicker {
+  text-shadow:
+    0 1px 2px oklch(0.12 0.01 40 / 0.9),
+    0 0 14px oklch(0.12 0.01 40 / 0.75);
+}
+@media (min-aspect-ratio: 9/10) {
+  .hero-build__scrim {
+    background:
+      linear-gradient(
+        90deg,
+        oklch(0.16 0.012 40 / 0.8) 0%,
+        oklch(0.16 0.012 40 / 0.55) 30%,
+        oklch(0.16 0.012 40 / 0) 56%
+      ),
+      linear-gradient(180deg, oklch(0.16 0.012 40 / 0.35) 0%, oklch(0.16 0.012 40 / 0) 18%),
+      linear-gradient(0deg, oklch(0.16 0.012 40 / 0.78) 0%, oklch(0.16 0.012 40 / 0) 34%);
+  }
+}
+@media (max-aspect-ratio: 9/10) {
+  .hero-build__title .hero-build__eyebrow {
+    margin-bottom: 18px;
+    padding: 8px 12px;
+    font-size: 0.7rem;
+    letter-spacing: 0.16em;
+    background: oklch(0.13 0.01 40 / 0.72);
+  }
+  .hero-build__title {
+    margin-top: 0;
+  }
+}
+/* Short portrait screens (phones with the browser bars showing, ~560-760px tall):
+   the full copy stack is taller than the ground under the tower, so it is set
+   tighter to stay below the building instead of climbing over it. */
+@media (max-aspect-ratio: 9/10) and (max-height: 760px) {
+  .hero-build__ui {
+    padding-top: 92px;
+    padding-bottom: 28px;
+  }
+  .hero-build__title {
+    font-size: clamp(2rem, 6.4vh, 2.6rem);
+    margin-bottom: 14px;
+  }
+  .hero-build__title .hero-build__eyebrow {
+    margin-bottom: 12px;
+    padding: 6px 10px;
+    font-size: 0.64rem;
+    letter-spacing: 0.14em;
+    line-height: 1.5;
+  }
+  .hero-build__sub {
+    font-size: 0.98rem;
+    line-height: 1.5;
+    margin-bottom: 16px;
+  }
+  .hero-build__cta {
+    gap: 8px 18px;
+  }
+  .hero-build__scroll-hint {
+    font-size: 0.78rem;
+  }
+}
