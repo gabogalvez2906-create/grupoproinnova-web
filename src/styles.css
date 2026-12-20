@@ -3296,17 +3296,15 @@ section[id] {
    glow (landscape, sunset stage), so the small eyebrow rides on a dark glass plate
    and the headline/sub carry a tight dark halo. Tower, camera and animation untouched. */
 .hero-build__title .hero-build__eyebrow {
-  width: fit-content;
-  max-width: 100%;
   margin-bottom: 22px;
-  padding: 8px 14px;
-  border-radius: 10px;
   line-height: 1.55;
+  font-weight: 700;
   color: var(--pi-on-dark);
-  background: oklch(0.13 0.01 40 / 0.66);
-  border: 1px solid oklch(0.968 0.006 84.6 / 0.12);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  text-shadow:
+    0 0 1px oklch(0.1 0.01 40 / 0.95),
+    0 1px 2px oklch(0.1 0.01 40 / 0.95),
+    0 0 8px oklch(0.1 0.01 40 / 0.85),
+    0 0 18px oklch(0.1 0.01 40 / 0.7);
 }
 .hero-build__title {
   text-shadow:
@@ -3334,11 +3332,9 @@ section[id] {
 }
 @media (max-aspect-ratio: 9/10) {
   .hero-build__title .hero-build__eyebrow {
-    margin-bottom: 18px;
-    padding: 8px 12px;
-    font-size: 0.7rem;
+    margin-bottom: 16px;
+    font-size: 0.72rem;
     letter-spacing: 0.16em;
-    background: oklch(0.13 0.01 40 / 0.72);
   }
   .hero-build__title {
     margin-top: 0;
@@ -3357,9 +3353,8 @@ section[id] {
     margin-bottom: 14px;
   }
   .hero-build__title .hero-build__eyebrow {
-    margin-bottom: 12px;
-    padding: 6px 10px;
-    font-size: 0.64rem;
+    margin-bottom: 10px;
+    font-size: 0.66rem;
     letter-spacing: 0.14em;
     line-height: 1.5;
   }
