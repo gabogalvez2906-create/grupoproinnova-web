@@ -38,10 +38,11 @@ for (const page of pages) {
   console.log(`  ${page.path.padEnd(42)} ${Math.round(html.length / 1024)} KB`);
 }
 
-const today = new Date().toISOString().slice(0, 10);
+// lastmod is each page's real content date (seo.ts), not the build date: Google ignores the tag
+// on sites where it changes on every deploy.
 const urls = pages
   .filter((p) => !p.noindex)
-  .map((p) => `  <url>\n    <loc>${SITE}${p.path}</loc>\n    <lastmod>${today}</lastmod>\n  </url>`)
+  .map((p) => `  <url>\n    <loc>${SITE}${p.path}</loc>\n    <lastmod>${p.updated}</lastmod>\n  </url>`)
   .join("\n");
 writeFileSync(
   resolve(dist, "sitemap.xml"),

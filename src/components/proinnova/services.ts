@@ -206,10 +206,10 @@ export const SERVICES: Service[] = [
     slug: "remodelaciones",
     name: "Remodelaciones",
     summary: "Remodelación de oficinas, recepciones, showrooms y locales.",
-    seoTitle: "Remodelación de Oficinas Corporativas y Locales en Guatemala",
+    seoTitle: "Remodelaciones en Guatemala: Oficinas y Locales | Proinnova",
     seoDescription:
-      "Remodelamos oficinas corporativas, recepciones y locales en Guatemala por etapas, sin detener su operación. Diseño, tablayeso y acabados. Cotice por WhatsApp.",
-    eyebrow: "Remodelaciones · Guatemala",
+      "Remodelaciones de oficinas, recepciones, showrooms y locales en Guatemala, por etapas y sin detener su operación. Diseño, tablayeso y acabados. Cotice por WhatsApp.",
+    eyebrow: "Remodelaciones en Guatemala",
     h1: "Remodelación de oficinas, locales y espacios corporativos en Guatemala",
     lead: "Transformamos oficinas, recepciones, showrooms y locales existentes en espacios modernos y funcionales, con una obra planificada para no detener su operación.",
     hero: { src: oficinaTablayeso, alt: "Remodelación de oficina con divisiones de tablayeso e iluminación indirecta" },

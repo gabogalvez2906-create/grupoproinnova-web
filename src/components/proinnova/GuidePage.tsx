@@ -7,7 +7,8 @@ import ContactBand from "./ContactBand";
 import ScrollReveal from "./ScrollReveal";
 import Tilt from "./Tilt";
 import { useOverHero } from "./useOverHero";
-import { guideBySlug, type Guide } from "./guides";
+import DrywallCalculator from "./DrywallCalculator";
+import { GUIDES, GUIDE_HUB, guideBySlug, guidePath, type Guide, type GuideTable } from "./guides";
 import { serviceBySlug, servicePath, type Service } from "./services";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -16,6 +17,59 @@ export default function GuidePage({ slug }: { slug: string }) {
   const guide = guideBySlug(slug);
   if (!guide) throw new Error(`Unknown guide: ${slug}`);
   return <GuideView guide={guide} />;
+}
+
+const MONTHS = [
+  "enero",
+  "febrero",
+  "marzo",
+  "abril",
+  "mayo",
+  "junio",
+  "julio",
+  "agosto",
+  "septiembre",
+  "octubre",
+  "noviembre",
+  "diciembre",
+];
+
+/** "2026-12-30" → "30 de diciembre de 2026". No Date(): time zones would shift the day. */
+function longDate(iso: string) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${d} de ${MONTHS[(m ?? 1) - 1]} de ${y}`;
+}
+
+function ReferenceTable({ table: t }: { table: GuideTable }) {
+  return (
+    <section className={`guide-table${t.compact ? "" : " guide-table--stack"}`} aria-labelledby="tabla-title">
+      <span className="eyebrow">{t.eyebrow}</span>
+      <h2 id="tabla-title" data-split>
+        {t.title}
+      </h2>
+      <p className="guide-table__intro">{t.intro}</p>
+      <table>
+        <thead>
+          <tr>
+            {t.head.map((h, i) => (h ? <th scope="col" key={i}>{h}</th> : <td key={i} />))}
+          </tr>
+        </thead>
+        <tbody>
+          {t.rows.map(([name, ...cells]) => (
+            <tr key={name}>
+              <th scope="row">{name}</th>
+              {cells.map((c, i) => (
+                <td key={i} data-label={t.head[i + 1]}>
+                  {c}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {t.note && <p className="guide-table__note">{t.note}</p>}
+    </section>
+  );
 }
 
 function GuideView({ guide: g }: { guide: Guide }) {
@@ -28,17 +82,17 @@ function GuideView({ guide: g }: { guide: Guide }) {
       <PageHero
         ref={heroRef}
         photo={g.hero}
-        crumbs={[{ label: "Inicio", href: "/" }, { label: g.name }]}
+        crumbs={[{ label: "Inicio", href: "/" }, { label: GUIDE_HUB.name, href: "/guia/" }, { label: g.name }]}
         eyebrow={g.eyebrow}
         title={g.h1}
         lead={g.lead}
-        secondary={{ href: "#puntos", label: "Ver los 8 puntos ↓" }}
+        secondary={g.jump}
       />
 
       <section className="svc-intro">
         <div className="svc-intro__head">
-          <span className="eyebrow">Antes de firmar</span>
-          <h2 data-split>La constructora define el resultado de su obra.</h2>
+          <span className="eyebrow">{g.introEyebrow}</span>
+          <h2 data-split>{g.introTitle}</h2>
         </div>
         <ScrollReveal className="svc-intro__body">
           {g.intro.map((p) => (
@@ -47,10 +101,12 @@ function GuideView({ guide: g }: { guide: Guide }) {
         </ScrollReveal>
       </section>
 
+      {g.calculator === "tablayeso" && <DrywallCalculator />}
+
       <section className="values svc-scope" id="puntos">
         <div className="values__inner">
-          <span className="eyebrow eyebrow--light">Qué revisar</span>
-          <h2 data-split>Ocho puntos para elegir bien</h2>
+          <span className="eyebrow eyebrow--light">{g.stepsEyebrow}</span>
+          <h2 data-split>{g.stepsTitle}</h2>
           <ScrollReveal stagger className="pillars">
             {g.steps.map((step, i) => (
               <div className="pillar" key={step.title} data-spot>
@@ -62,6 +118,8 @@ function GuideView({ guide: g }: { guide: Guide }) {
           </ScrollReveal>
         </div>
       </section>
+
+      {g.table && <ReferenceTable table={g.table} />}
 
       <section className="svc-intro">
         <div className="svc-intro__head">
@@ -99,6 +157,24 @@ function GuideView({ guide: g }: { guide: Guide }) {
               </div>
             </details>
           ))}
+          {g.sources && (
+            <div className="guide-sources">
+              <h3>Fuentes consultadas</h3>
+              <ul>
+                {g.sources.map((src) => (
+                  <li key={src.url}>
+                    <a href={src.url} target="_blank" rel="noopener noreferrer">
+                      {src.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <p>
+                Revisado el <time dateTime={g.updated}>{longDate(g.updated)}</time>. Los requisitos y las normas cambian:
+                confirme la versión vigente antes de decidir.
+              </p>
+            </div>
+          )}
         </div>
       </section>
 
@@ -126,9 +202,16 @@ function GuideView({ guide: g }: { guide: Guide }) {
             </Tilt>
           ))}
         </ScrollReveal>
-        <a className="related__all" href="/servicios/">
-          Ver todos los servicios →
-        </a>
+        <nav className="guide-links" aria-label="Otras guías">
+          {GUIDES.filter((o) => o.slug !== g.slug).map((o) => (
+            <a className="related__all" href={guidePath(o.slug)} key={o.slug}>
+              Guía: {o.name} →
+            </a>
+          ))}
+          <a className="related__all" href="/servicios/">
+            Ver todos los servicios →
+          </a>
+        </nav>
       </section>
 
       <ContactBand

@@ -4,11 +4,11 @@
  */
 import { CONTACT, SITE_URL } from "./site";
 import { HOME_FAQS, HUB, SERVICES, servicePath, type Service } from "./services";
-import { GUIDES, guidePath, type Guide } from "./guides";
+import { GUIDES, GUIDE_HUB, guidePath, guidesForService, type Guide } from "./guides";
 
-// Brand first: "Grupo Proinnova" competes with unrelated namesakes (an agricultural project, a
-// Spanish firm), so the name leads; "empresa constructora en Guatemala" carries the head search.
-export const HOME_TITLE = "Grupo Proinnova | Empresa Constructora en Guatemala";
+// The search goes first and the brand closes (Dec 2026): the site already ranks for its own name,
+// and "empresa constructora en Guatemala" was still outside the first 30 results.
+export const HOME_TITLE = "Empresa Constructora en Guatemala | Grupo Proinnova";
 export const HOME_DESCRIPTION =
   "Grupo Proinnova, empresa constructora en Guatemala: casas, edificios, naves industriales, obra civil, estructuras metálicas y remodelaciones. Cotice su obra.";
 
@@ -23,7 +23,15 @@ export interface PageMeta {
   preload?: string;
   jsonLd: object;
   noindex?: boolean;
+  /** Last real change to the page's content (ISO). Goes to <lastmod> in the sitemap. */
+  updated: string;
+  /** Open Graph type; "website" unless set. */
+  ogType?: "article";
 }
+
+/** Content dates per page. Change one only when that page's text really changes. */
+const HOME_UPDATED = "2026-12-30";
+const SERVICES_UPDATED = "2026-12-12";
 
 const abs = (path: string) => (path.startsWith("http") ? path : `${SITE_URL}${path}`);
 
@@ -50,7 +58,7 @@ const organization = {
   name: "Grupo Proinnova",
   alternateName: "Proinnova",
   url: `${SITE_URL}/`,
-  logo: `${SITE_URL}/favicon.svg`,
+  logo: { "@type": "ImageObject", url: `${SITE_URL}/logo-512.png`, width: 512, height: 512 },
   image: `${SITE_URL}/og-image.jpg`,
   description: HOME_DESCRIPTION,
   slogan: "La obra no se apaga.",
@@ -110,6 +118,8 @@ function serviceMeta(s: Service): PageMeta {
     description: s.seoDescription,
     image: abs(s.heroJpg),
     preload: s.hero.src,
+    // Service pages whose guide links were added on 2026-12-30 changed with them.
+    updated: guidesForService(s.slug).reduce((d, g) => (g.published > d ? g.published : d), SERVICES_UPDATED),
     jsonLd: {
       "@context": "https://schema.org",
       "@graph": [
@@ -153,6 +163,8 @@ function guideMeta(g: Guide): PageMeta {
     description: g.seoDescription,
     image: abs(g.heroJpg),
     preload: g.hero.src,
+    updated: g.updated,
+    ogType: "article",
     jsonLd: {
       "@context": "https://schema.org",
       "@graph": [
@@ -167,13 +179,17 @@ function guideMeta(g: Guide): PageMeta {
           image: abs(g.heroJpg),
           inLanguage: "es-GT",
           datePublished: g.published,
-          dateModified: g.published,
+          dateModified: g.updated,
           author: { "@id": ORG_ID },
           publisher: { "@id": ORG_ID },
           mainEntityOfPage: url,
+          isPartOf: { "@id": `${SITE_URL}/#sitio` },
+          about: g.related.map((r) => ({ "@id": `${abs(servicePath(r))}#servicio` })),
+          ...(g.sources ? { citation: g.sources.map((c) => ({ "@type": "CreativeWork", name: c.label, url: c.url })) } : {}),
         },
         breadcrumbs([
           { name: "Inicio", path: "/" },
+          { name: GUIDE_HUB.name, path: "/guia/" },
           { name: g.name, path: guidePath(g.slug) },
         ]),
         {
@@ -197,6 +213,7 @@ export function pageMetas(): PageMeta[] {
       title: HOME_TITLE,
       description: HOME_DESCRIPTION,
       image: `${SITE_URL}/og-image.jpg`,
+      updated: HOME_UPDATED,
       jsonLd: {
         "@context": "https://schema.org",
         "@graph": [
@@ -221,6 +238,7 @@ export function pageMetas(): PageMeta[] {
       description: HUB.seoDescription,
       image: abs(HUB.heroJpg),
       preload: HUB.hero.src,
+      updated: SERVICES_UPDATED,
       jsonLd: {
         "@context": "https://schema.org",
         "@graph": [
@@ -243,6 +261,36 @@ export function pageMetas(): PageMeta[] {
       },
     },
     ...SERVICES.map(serviceMeta),
+    {
+      id: "guias",
+      path: "/guia/",
+      title: GUIDE_HUB.seoTitle,
+      description: GUIDE_HUB.seoDescription,
+      image: abs(GUIDE_HUB.heroJpg),
+      preload: GUIDE_HUB.hero.src,
+      updated: GUIDE_HUB.updated,
+      jsonLd: {
+        "@context": "https://schema.org",
+        "@graph": [
+          organization,
+          website,
+          {
+            "@type": "CollectionPage",
+            "@id": `${SITE_URL}/guia/#pagina`,
+            url: `${SITE_URL}/guia/`,
+            name: GUIDE_HUB.h1,
+            description: GUIDE_HUB.seoDescription,
+            isPartOf: { "@id": `${SITE_URL}/#sitio` },
+            publisher: { "@id": ORG_ID },
+            hasPart: GUIDES.map((g) => ({ "@id": `${abs(guidePath(g.slug))}#guia` })),
+          },
+          breadcrumbs([
+            { name: "Inicio", path: "/" },
+            { name: GUIDE_HUB.name, path: "/guia/" },
+          ]),
+        ],
+      },
+    },
     ...GUIDES.map(guideMeta),
     {
       id: "404",
@@ -250,6 +298,7 @@ export function pageMetas(): PageMeta[] {
       title: "Página no encontrada | Grupo Proinnova",
       description: HOME_DESCRIPTION,
       image: `${SITE_URL}/og-image.jpg`,
+      updated: SERVICES_UPDATED,
       jsonLd: { "@context": "https://schema.org", "@graph": [organization] },
       noindex: true,
     },
@@ -284,6 +333,7 @@ export function llmsTxt(): string {
     "## Empresa",
     "",
     `- [Inicio](${SITE_URL}/): quiénes somos, valores, servicios, casos de éxito y contacto.`,
+    `- [Todas las guías](${SITE_URL}/guia/): ${GUIDE_HUB.seoDescription}`,
     `- [Todos los servicios](${SITE_URL}/servicios/): ${HUB.seoDescription}`,
     "",
   ];
@@ -305,7 +355,7 @@ export function headHtml(m: PageMeta): string {
     m.noindex ? "" : `<link rel="canonical" href="${esc(url)}" />`,
     `<meta property="og:site_name" content="Grupo Proinnova" />`,
     `<meta property="og:locale" content="es_GT" />`,
-    `<meta property="og:type" content="website" />`,
+    `<meta property="og:type" content="${m.ogType ?? "website"}" />`,
     `<meta property="og:url" content="${esc(url)}" />`,
     `<meta property="og:title" content="${esc(m.title)}" />`,
     `<meta property="og:description" content="${esc(m.description)}" />`,

@@ -1,6 +1,7 @@
 import Logo from "./Logo";
 import { CONTACT, telHref, waHref } from "./site";
 import { SERVICES, servicePath } from "./services";
+import { GUIDES, guidePath } from "./guides";
 
 // Baked into the pre-rendered HTML at build time; the browser may disagree around New Year.
 const YEAR = new Date().getFullYear();
@@ -32,7 +33,7 @@ export default function SiteFooter() {
           </ul>
         </nav>
 
-        <nav className="site-footer__col" aria-label="Empresa">
+        <nav className="site-footer__col" aria-label="Empresa y guías">
           <span className="site-footer__title">Empresa</span>
           <ul>
             <li>
@@ -45,11 +46,18 @@ export default function SiteFooter() {
               <a href="/#casos">Casos de éxito</a>
             </li>
             <li>
-              <a href="/guia/como-elegir-constructora-en-guatemala/">Cómo elegir una constructora</a>
-            </li>
-            <li>
               <a href="#contacto">Contacto</a>
             </li>
+          </ul>
+          <a className="site-footer__title site-footer__title--next" href="/guia/">
+            Guías
+          </a>
+          <ul>
+            {GUIDES.map((g) => (
+              <li key={g.slug}>
+                <a href={guidePath(g.slug)}>{g.name}</a>
+              </li>
+            ))}
           </ul>
         </nav>
 

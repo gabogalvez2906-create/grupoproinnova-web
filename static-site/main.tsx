@@ -3,6 +3,7 @@
 import { StrictMode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 
+import "../src/assets/fonts/fonts.css";
 import "../src/styles.css";
 import { initAnalytics } from "../src/components/proinnova/analytics";
 import { PageById } from "./pages";

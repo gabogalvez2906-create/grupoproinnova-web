@@ -7,6 +7,7 @@ import ContactBand from "./ContactBand";
 import ScrollReveal from "./ScrollReveal";
 import Tilt from "./Tilt";
 import { useOverHero } from "./useOverHero";
+import { guidePath, guidesForService } from "./guides";
 import { serviceBySlug, servicePath, type Service } from "./services";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -20,6 +21,7 @@ export default function ServicePage({ slug }: { slug: string }) {
 function ServiceView({ service: s }: { service: Service }) {
   const heroRef = useRef<HTMLElement>(null);
   const overHero = useOverHero(heroRef);
+  const guides = guidesForService(s.slug);
   const related = s.related.map((r) => serviceBySlug(r)).filter((r): r is Service => !!r);
 
   return (
@@ -43,6 +45,11 @@ function ServiceView({ service: s }: { service: Service }) {
         <ScrollReveal className="svc-intro__body">
           {s.intro.paragraphs.map((p) => (
             <p key={p.slice(0, 24)}>{p}</p>
+          ))}
+          {guides.map((g) => (
+            <p key={g.slug}>
+              <a href={guidePath(g.slug)}>Guía: {g.h1} →</a>
+            </p>
           ))}
         </ScrollReveal>
       </section>

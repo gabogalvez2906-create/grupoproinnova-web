@@ -168,3 +168,15 @@ son páginas aparte, no secciones de la portada).
 - Skills instaladas y útiles aquí: `gsap-scrolltrigger`, `threejs-webgl`, `react-three-fiber`,
   `3d-frontend` (su `references/PATTERNS.md` tiene god rays, conos volumétricos, parallax),
   `modern-web-design`.
+
+## SEO, segunda ronda (2026-12-30)
+- **Guías** (`guides.ts`, `GuidePage.tsx`, `GuidesHub.tsx`): índice en `/guia/` y cuatro guías. Cada guía lleva sus propios
+  títulos, tabla y fuentes. Toda cifra técnica o legal necesita una fuente leída, en `sources`. Sin precios.
+  Una guía enlaza a los servicios de `related`, y esos servicios enlazan de vuelta solos.
+- **Calculadora de tablayeso** (`DrywallCalculator.tsx`): rendimientos del manual USG, páginas 29 y 35. Si cambia uno,
+  cambie también la tabla de la guía. No envía nada: solo arma el mensaje de WhatsApp.
+- **Títulos `[data-split]`**: al terminar la animación se vuelven a unir (`self.revert()`), porque Google mostraba
+  "Somos la. constructora. que entrega".
+- **`updated`** en `seo.ts` y `guides.ts` es la fecha real del contenido y sale en `<lastmod>`. Cámbiela solo si cambió el texto.
+- **Letras**: servidas desde `src/assets/fonts` (licencia OFL), ya no desde Google Fonts. La CSP ya no permite esos dominios.
+- **Título de inicio**: la búsqueda va primero y la marca al final. El hero no se tocó.

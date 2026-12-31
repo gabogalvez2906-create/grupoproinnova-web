@@ -89,6 +89,9 @@ export default function ScrollEffects() {
             ease: "power4.out",
             stagger: 0.09,
             scrollTrigger: { trigger: el, start: "top 88%", toggleActions: "play none none none" },
+            // Put the heading back in one piece once it has risen. Google reads the rendered page,
+            // and with one <div> per line its results showed "Somos la. constructora. que entrega…".
+            onComplete: () => self.revert(),
           });
           // Lines are now parked below their masks: safe to lift the pre-paint hide (styles.css).
           el.style.visibility = "visible";

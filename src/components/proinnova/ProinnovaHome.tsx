@@ -102,6 +102,9 @@ export default function ProinnovaHome() {
           <h2 id="faq-title" data-split>
             Preguntas frecuentes
           </h2>
+          <a className="related__all" href="/guia/">
+            Ver guías para construir →
+          </a>
         </div>
         <div className="faq__list">
           {HOME_FAQS.map((f) => (
