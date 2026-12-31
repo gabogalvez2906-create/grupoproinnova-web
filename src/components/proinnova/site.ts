@@ -11,7 +11,7 @@ export const CONTACT = {
   whatsapp: "50242141321",
   whatsappLabel: "+502 4214 1321",
   // Attention hours, Monday to Saturday (Gabo, 2026-12-06; matches the Google Business Profile). Also emitted as openingHoursSpecification.
-  hours: "Lunes a sábado, de 7:00 a. m. a 7:00 p. m.",
+  hours: "Lunes a sábado, de 7:00 a. m. a 7:00 p. m.",
   hoursShort: "Lunes a sábado, 7 a. m. a 7 p. m.",
   opens: "07:00",
   closes: "19:00",

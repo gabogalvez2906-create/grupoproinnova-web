@@ -152,7 +152,7 @@ export const GUIDES: Guide[] = [
     summary: "Qué documentos y planos pide la Municipalidad de Guatemala, y qué trabajos van por el trámite de modificación ligera.",
     seoTitle: "Licencia de Construcción en Guatemala: Requisitos | Proinnova",
     seoDescription:
-      "Requisitos de la licencia de construcción en la Ciudad de Guatemala: formularios F08 y F11, documentos, planos firmados y otras instituciones. Con fuentes oficiales.",
+      "Requisitos de la licencia de construcción en la Ciudad de Guatemala: formularios F08 y F11, documentos y planos firmados. Con fuentes oficiales.",
     eyebrow: "Guía · Licencia de construcción",
     h1: "Licencia de construcción en Guatemala: requisitos y planos",
     lead: "Qué papeles, planos y firmas se necesitan para pedir la licencia de una casa, una ampliación o una remodelación, según los formularios de la Municipalidad de Guatemala.",
@@ -167,13 +167,13 @@ export const GUIDES: Guide[] = [
     jump: { href: "#puntos", label: "Ver los requisitos ↓" },
     intro: [
       "La licencia de construcción la extiende la municipalidad del lugar donde está el terreno. Cada municipio tiene sus propios formularios, así que lo primero es confirmar los requisitos vigentes en la suya.",
-      "Esta guía resume lo que publica la Ventanilla Única de la Municipalidad de Guatemala para vivienda unifamiliar de hasta 700 m². Un comercio, una bodega o un edificio siguen otra ruta y hay que consultarla antes de diseñar.",
+      "Esta guía resume lo que publica la Ventanilla Única de la Municipalidad de Guatemala para vivienda unifamiliar de hasta 700 m². Construir un comercio, una bodega o un edificio sigue otra ruta, y hay que consultarla antes de diseñar.",
       "La mayor parte del expediente sale del diseño: planos firmados, cálculo estructural y estudio del suelo. Por eso conviene preparar la licencia al mismo tiempo que los planos y no cuando la obra ya quiere empezar.",
     ],
     steps: [
       {
         title: "Papeles de la propiedad",
-        body: "Certificación del Registro General de la Propiedad con el historial completo del inmueble, emitida en los últimos seis meses, y solvencia municipal. Si quien construye alquila el inmueble, también el contrato vigente y la autorización del propietario.",
+        body: "Certificación del Registro General de la Propiedad con el historial completo del inmueble, emitida en los últimos seis meses, y solvencia municipal. Si quien construye alquila el inmueble, también el contrato vigente y, si el contrato no lo dice, la autorización del propietario para construir.",
       },
       {
         title: "Papeles del solicitante",
@@ -193,7 +193,7 @@ export const GUIDES: Guide[] = [
       },
       {
         title: "Dictámenes de otras instituciones",
-        body: "Constancia del trámite ambiental ante el MARN. Dictamen del Ministerio de Salud en proyectos de más de 500 m² y del INAB si se cortan árboles con más de 10 m³ de volumen.",
+        body: "Constancia de ingreso del trámite ambiental ante el MARN y, para completar el expediente, su resolución favorable. Dictamen del Ministerio de Salud en proyectos de más de 500 m² y del INAB si se cortan árboles con más de 10 m³ de volumen.",
       },
     ],
     table: {
@@ -205,14 +205,14 @@ export const GUIDES: Guide[] = [
         ["Para qué sirve", "Vivienda unifamiliar nueva, ampliación o remodelación de hasta 700 m²", "Modificaciones ligeras"],
         [
           "Ejemplos",
-          "Casa nueva, segundo nivel, remodelación con cambios de estructura",
+          "Construir la casa, ampliarla más de 30 m² o remodelarla a fondo",
           "Pintura, repellos, cambio de puertas y ventanas, reparación de techo de hasta 100 m², ampliación de vivienda de hasta 30 m²",
         ],
         ["Planos", "Juego completo, firmado, sellado y timbrado", "Plano de lo actual y del área a intervenir, a escala legible"],
         ["Costo del trámite", "Consúltelo en la ventanilla municipal", "Sin costo, según el propio formulario"],
         [
           "No aplica en",
-          "Centro Histórico, conjuntos históricos, áreas de amortiguamiento ni cambios de uso de suelo",
+          "Centro Histórico, conjuntos históricos, áreas de amortiguamiento, Santa Clara ni cambios de uso de suelo",
           "Centro Histórico, conjuntos históricos ni áreas de amortiguamiento",
         ],
       ],
@@ -228,7 +228,7 @@ export const GUIDES: Guide[] = [
     faqs: [
       {
         q: "¿Qué necesito para una licencia de construcción en la Ciudad de Guatemala?",
-        a: "Para una casa de hasta 700 m²: formulario F08, DPI, certificación del Registro General de la Propiedad de los últimos seis meses, solvencia municipal, boleto de ornato, constancia del trámite ambiental, planos arquitectónicos y estructurales firmados por un profesional colegiado activo, memoria estructural y estudio geotécnico.",
+        a: "Para una casa de hasta 700 m², entre otros: formulario F08, formulario de distancias mínimas de seguridad en obra, DPI, certificación del Registro General de la Propiedad de los últimos seis meses, solvencia municipal, boleto de ornato, trámite ambiental ante el MARN, planos arquitectónicos y estructurales firmados por un profesional colegiado activo, memoria estructural y estudio geotécnico.",
       },
       {
         q: "¿Necesito licencia para remodelar mi casa?",
@@ -244,7 +244,7 @@ export const GUIDES: Guide[] = [
       },
       {
         q: "¿Una bodega o un local comercial usan el mismo formulario?",
-        a: "No. El F08 es solo para vivienda unifamiliar de hasta 700 m². Comercio, bodega, industria y edificios llevan otra ruta. La revisamos con usted antes de diseñar.",
+        a: "No. El F08 es solo para vivienda unifamiliar de hasta 700 m². Una obra nueva de comercio, bodega o industria lleva otra ruta. Algunos trabajos menores en un local, como pintar, cambiar puertas o reparar el techo, sí pueden ir como modificación ligera con el F11.",
       },
     ],
     sources: [
@@ -289,7 +289,7 @@ export const GUIDES: Guide[] = [
     steps: [
       {
         title: "Elija la plancha según el lugar",
-        body: "La regular de media pulgada es para interiores secos. En baños y áreas húmedas se usa plancha resistente a la humedad, y donde se pide resistencia al fuego, plancha de 5/8 de pulgada tipo resistente al fuego.",
+        body: "La regular de media pulgada es para interiores secos. En áreas húmedas se usa plancha resistente a la humedad. Donde se pide resistencia al fuego, la plancha especial es solo una parte: cuenta el muro completo, con su estructura y sus sellos.",
       },
       {
         title: "Respete la separación de postes",
@@ -374,7 +374,7 @@ export const GUIDES: Guide[] = [
     summary: "Altura, andenes, patio de maniobras, piso y salidas de emergencia: lo que conviene definir antes de pedir planos.",
     seoTitle: "Cómo Planificar una Bodega Industrial en Guatemala | Proinnova",
     seoDescription:
-      "Qué definir antes de construir una bodega en Guatemala: altura libre, andenes, patio para contenedores, piso, salidas de emergencia y permisos. Con medidas y fuentes.",
+      "Qué definir antes de construir una bodega en Guatemala: altura libre, andenes, patio para contenedores, piso, salidas de emergencia y permisos.",
     eyebrow: "Guía · Bodegas industriales en Guatemala",
     h1: "Cómo planificar una bodega industrial",
     lead: "Las medidas y decisiones que conviene tener claras antes de pedir planos: altura, andenes, patio de maniobras, piso, salidas de emergencia y permisos.",
@@ -410,7 +410,7 @@ export const GUIDES: Guide[] = [
       },
       {
         title: "Patio de maniobras",
-        body: "Es lo que más se subestima. Un camión de 19.8 m de largo total necesita al menos 41 m libres frente al andén para entrar en reversa.",
+        body: "Es lo que más se subestima. Un camión de 19.8 m de largo total necesita al menos 41.2 m libres frente al andén, según una guía de la industria de Estados Unidos.",
       },
       {
         title: "Terreno y suelo",
@@ -437,11 +437,11 @@ export const GUIDES: Guide[] = [
       rows: [
         ["Contenedor de 40 pies high cube", "12.19 m de largo, 2.44 m de ancho y 2.90 m de alto", "Portones, patio y radio de giro. La altura sobre el camión es mayor"],
         ["Altura del andén", "1.22 a 1.32 m", "Que el piso de la bodega quede al nivel del furgón"],
-        ["Puerta de andén", "2.44 a 3.05 m de ancho, hasta 3.05 m de alto", "La de 3.05 m de alto es la más versátil"],
+        ["Puerta de andén", "2.44 a 3.05 m de ancho, hasta 3.05 m de alto", "La de 2.74 m de ancho es la recomendada para furgones; la de 3.05 m de alto, la más versátil"],
         ["Entre centros de puertas", "3.66 m mínimo, 4.27 m con sellos o cortinas", "Que dos camiones quepan lado a lado"],
         ["Pendiente de una rampa de acceso", "No más de 10 %", "Que el camión descargue sin problema"],
-        ["Distancia a una salida de emergencia", "45 m sin rociadores, 60 m con rociadores", "Norma NRD-2 de CONRED"],
-        ["Ancho de salida de emergencia", "90 cm hasta 50 personas, desde 110 cm si son más", "Norma NRD-2 de CONRED"],
+        ["Distancia a una salida de emergencia", "Hasta 45 m sin rociadores o 60 m con rociadores", "Norma NRD-2 de CONRED"],
+        ["Ancho de salida de emergencia", "90 cm como mínimo con menos de 50 personas, 110 cm o más si pasan de 50", "Norma NRD-2 de CONRED"],
       ],
       note: "Ejemplo con la NRD-2: una bodega de 2,000 m² da 45 personas (2,000 ÷ 45, redondeado hacia arriba) y necesita dos salidas. Las medidas de andenes vienen de guías de la industria en pies y pulgadas, convertidas a metros.",
     },
@@ -459,11 +459,11 @@ export const GUIDES: Guide[] = [
       },
       {
         q: "¿Cuánto espacio necesita un contenedor para maniobrar?",
-        a: "Para un camión de 19.8 m de largo total, al menos 41 m libres frente al andén. Si el patio es menor, se puede resolver con andenes en ángulo o con otra circulación, pero hay que diseñarlo desde el inicio.",
+        a: "Para un camión de 19.8 m de largo total, al menos 41.2 m libres frente al andén, según una guía de la industria de Estados Unidos. Si el patio es menor, se puede resolver con andenes en ángulo o con otra circulación, pero hay que diseñarlo desde el inicio.",
       },
       {
         q: "¿Cuántas salidas de emergencia necesita una bodega en Guatemala?",
-        a: "Según la norma NRD-2 de CONRED, una si la ocupación calculada es menor de 30 personas y dos de 30 a 500. La ocupación se calcula dividiendo el área de bodega entre 45 m² por persona.",
+        a: "Si la bodega recibe a terceros, la norma NRD-2 de CONRED pide una si la ocupación calculada es menor de 30 personas y dos de 30 a 500. La ocupación se calcula dividiendo el área de bodega entre 45 m² por persona. Confirme con CONRED si su bodega está obligada.",
       },
       {
         q: "¿Qué datos necesito para pedir una cotización?",

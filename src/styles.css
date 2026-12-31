@@ -3577,7 +3577,6 @@ section[id] {
     max-width: var(--pi-container);
     margin: 0 auto;
     padding: 0 var(--pi-edge) 120px;
-    scroll-margin-top: 110px;
   }
 
   .calc__head h2 {
@@ -3756,7 +3755,6 @@ section[id] {
   @media (max-width: 860px) {
     .calc {
       padding-bottom: 88px;
-      scroll-margin-top: 84px;
     }
     .calc__box {
       grid-template-columns: 1fr;
@@ -3765,5 +3763,18 @@ section[id] {
     .calc__out {
       padding: 26px 20px;
     }
+  }
+}
+
+/* After the site-wide `section[id]` rule on purpose: the calculator starts with a label that
+   the 97px bar would cover. */
+section.calc[id] {
+  scroll-margin-top: 110px;
+}
+
+/* Four guides: two and two, never three plus a lonely one. */
+@media (min-width: 761px) {
+  .hub--first .hub__grid {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
